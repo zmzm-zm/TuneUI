@@ -50,3 +50,17 @@ The registry/factory behavior is covered in `tests/unit_tests.cpp`:
 - missing page handling.
 
 Run these with the normal CMake test configuration (`TUNEUI_BUILD_TESTS=ON`) and `ctest --output-on-failure`.
+
+
+## First visual primitive
+
+`renderWidgetTree(root, renderer)` now calculates the retained layout before
+drawing. The page root and layer roots receive the project's `designSize`, so
+absolute child positions are interpreted in logical UI pixels.
+
+`Panel` and `Button` expose a serializable `background` color property. The
+base widget renderer paints that color into the widget's computed rectangle.
+This is intentionally a first rendering milestone: text glyphs, borders,
+rounded corners, button interaction states, and clipping from JSON layer
+settings are not implemented yet. `Label` currently carries text and color
+properties in the runtime model but does not rasterize text.

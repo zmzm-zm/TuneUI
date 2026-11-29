@@ -117,8 +117,15 @@ RuntimeTree WidgetFactory::create(const UIDocument& document, const std::string&
     if (!page) { result.errors_.push_back("Page not found: " + pageId); return result; }
 
     result.root = std::make_unique<Widget>("Page", page->id);
+    const Json designSize = document.data().designSize;
+    if (designSize.is_array() && designSize.size() == 2 &&
+        designSize[0].is_number() && designSize[1].is_number()) {
+        result.root->layoutStyle().bounds = Rect{0.0f, 0.0f,
+            designSize[0].get<float>(), designSize[1].get<float>()};
+    }
     for (const LayerData& layer : page->layers) {
         auto layerWidget = std::make_unique<Widget>("Layer", layer.id);
+        layerWidget->layoutStyle().bounds = result.root->layoutStyle().bounds;
         layerWidget->setZIndex(layer.zIndex);
         for (const NodeData& node : layer.children) {
             auto child = createNode(node, result);

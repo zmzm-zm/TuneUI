@@ -42,7 +42,9 @@ void registerBuiltinWidgets(WidgetRegistry& registry) {
     auto add = [&](std::string type, std::vector<PropertyDescriptor> properties) {
         registry.registerWidget(WidgetDescriptor{type, std::move(properties), creator(type)});
     };
-    add("Panel", {});
+    add("Panel", {
+        {"background", DescriptorValueType::Color, Color(0.12f, 0.13f, 0.16f, 1.0f), true, true, false, true}
+    });
     add("Label", {
         {"text", DescriptorValueType::String, std::string{}, true, true, false, true},
         {"fontSize", DescriptorValueType::Number, 16.0, true, true, true, true},
@@ -50,7 +52,8 @@ void registerBuiltinWidgets(WidgetRegistry& registry) {
     });
     add("Button", {
         {"text", DescriptorValueType::String, std::string{}, true, true, false, true},
-        {"enabled", DescriptorValueType::Boolean, true, true, false, false, true}
+        {"enabled", DescriptorValueType::Boolean, true, true, false, false, true},
+        {"background", DescriptorValueType::Color, Color(0.18f, 0.36f, 0.68f, 1.0f), true, true, false, true}
     });
 }
 

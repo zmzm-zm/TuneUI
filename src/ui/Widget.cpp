@@ -5,6 +5,7 @@
 #include <utility>
 
 #include <tuneui/render/Renderer.h>
+#include <tuneui/ui/Layout.h>
 
 namespace tuneui {
 namespace {
@@ -153,7 +154,16 @@ const Property* Widget::property(const std::string& name) const {
     return nullptr;
 }
 
-void Widget::render(Renderer&) {}
+void Widget::render(Renderer& renderer) {
+    // The first built-in visual primitive: any widget with a Color-valued
+    // "background" property paints its computed rectangle. Text and richer
+    // control states are intentionally handled by later rendering stages.
+    if (const Property* background = property("background")) {
+        if (const auto* color = std::get_if<Color>(&background->value)) {
+            renderer.drawRect(computedBounds_, *color);
+        }
+    }
+}
 void Widget::onPropertyChanged(const std::string&) { markPaintDirty(); }
 
 void Widget::assignPath(const std::string& parentId) {
@@ -163,6 +173,7 @@ void Widget::assignPath(const std::string& parentId) {
 }
 
 void renderWidgetTree(Widget& root, Renderer& renderer) {
+    LayoutEngine::calculate(root);
     std::vector<Widget*> ordered;
     collectWidgets(root, ordered);
     std::stable_sort(ordered.begin(), ordered.end(), [](const Widget* lhs, const Widget* rhs) {
