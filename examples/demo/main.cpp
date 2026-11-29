@@ -3,6 +3,7 @@
 #include <tuneui/render/Renderer.h>
 #include <tuneui/render/Font.h>
 #include <tuneui/ui/Widget.h>
+#include <tuneui/ui/InputDispatcher.h>
 #include <tuneui/widgets/WidgetFactory.h>
 
 #include <cstdlib>
@@ -129,10 +130,20 @@ int main(int argc, char** argv) {
     std::cout << "Loaded project: " << document.data().name << '\n'
               << "Page: " << pageId << " | Runtime nodes: " << runtime.nodes.size() << '\n';
 
+    tuneui::InputDispatcher inputDispatcher;
+    for (const auto& [nodeId, widget] : runtime.nodes) {
+        if (widget != nullptr && widget->type() == "Button") {
+            widget->setOnClick([nodeId]() {
+                std::cout << "Button clicked: " << nodeId << '\n';
+            });
+        }
+    }
+
     int renderedFrames = 0;
     while (!window.shouldClose() &&
            (options.maxFrames < 0 || renderedFrames < options.maxFrames)) {
         window.pollEvents();
+        inputDispatcher.update(*runtime.root, window.input());
         window.makeCurrent();
 
         if (renderer.beginFrame(window.framebufferWidth(), window.framebufferHeight(),

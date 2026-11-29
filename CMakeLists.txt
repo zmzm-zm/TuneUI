@@ -81,6 +81,7 @@ add_library(TuneUI STATIC
 
     # Platform
     src/platform/InputState.cpp
+    src/ui/InputDispatcher.cpp
     src/platform/Window.cpp
 
     # Rendering

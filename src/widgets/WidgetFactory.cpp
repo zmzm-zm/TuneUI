@@ -100,6 +100,11 @@ std::unique_ptr<Widget> WidgetFactory::createNode(const NodeData& node, RuntimeT
         if (property.hasDefault && !widget->property(property.name))
             widget->setProperty(property.name, property.defaultValue, property.serializable, property.affectsLayout);
     }
+    if (node.type == "Button") {
+        if (const Property* enabled = widget->property("enabled")) {
+            if (const auto* value = std::get_if<bool>(&enabled->value)) widget->setEnabled(*value);
+        }
+    }
     for (const NodeData& child : node.children) {
         auto runtimeChild = createNode(child, result);
         if (runtimeChild) {

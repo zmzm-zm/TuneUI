@@ -281,7 +281,7 @@
                 ]
               },
               "properties": {
-                "text": "Phase 4: Font atlas + Label/Button text rendering",
+                "text": "Phase 5: Pointer input + Button interaction",
                 "fontSize": 13,
                 "color": [
                   0.55,
@@ -314,6 +314,24 @@
                   0.43,
                   0.78,
                   1.0
+                ],
+                "hoverBackground": [
+                  0.253,
+                  0.49449999999999994,
+                  0.8969999999999999,
+                  1.0
+                ],
+                "pressedBackground": [
+                  0.15839999999999999,
+                  0.3096,
+                  0.5616,
+                  1.0
+                ],
+                "disabledBackground": [
+                  0.2,
+                  0.21,
+                  0.24,
+                  1.0
                 ]
               },
               "children": []
@@ -339,6 +357,24 @@
                   0.23,
                   0.27,
                   0.34,
+                  1.0
+                ],
+                "hoverBackground": [
+                  0.2645,
+                  0.3105,
+                  0.391,
+                  1.0
+                ],
+                "pressedBackground": [
+                  0.1656,
+                  0.19440000000000002,
+                  0.24480000000000002,
+                  1.0
+                ],
+                "disabledBackground": [
+                  0.2,
+                  0.21,
+                  0.24,
                   1.0
                 ]
               },

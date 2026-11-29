@@ -1,8 +1,10 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <tuneui/render/Math.h>
@@ -59,6 +61,16 @@ public:
     void setVisible(bool visible);
     /** Returns whether this widget participates in rendering and hit testing. */
     bool isVisible() const { return visible_; }
+
+    /** Enables/disables pointer interaction. Disabled widgets are skipped by hit testing. */
+    void setEnabled(bool enabled);
+    bool isEnabled() const { return enabled_; }
+    bool isHovered() const { return hovered_; }
+    bool isPressed() const { return pressed_; }
+
+    /** Installs a runtime click handler. Handlers are never serialized to JSON. */
+    void setOnClick(std::function<void()> handler) { onClick_ = std::move(handler); }
+    void invokeClick() { if (enabled_ && onClick_) onClick_(); }
     /** Sets the floor used for coarse render ordering. */
     void setFloor(int floor);
     /** Returns the widget's floor. */
@@ -98,6 +110,7 @@ protected:
 
 private:
     friend class LayoutEngine;
+    friend class InputDispatcher;
     void assignPath(const std::string& parentId);
     void markSubtreeLayoutDirty();
 
@@ -112,6 +125,10 @@ private:
     int floor_ = 0;
     int zIndex_ = 0;
     bool visible_ = true;
+    bool enabled_ = true;
+    bool hovered_ = false;
+    bool pressed_ = false;
+    std::function<void()> onClick_;
     bool layoutDirty_ = true;
     bool paintDirty_ = true;
 };

@@ -7,6 +7,8 @@
 #include <string>
 
 #include <tuneui/platform/InputState.h>
+#include <tuneui/ui/InputDispatcher.h>
+#include <tuneui/ui/Layout.h>
 #include <tuneui/render/Math.h>
 #include <tuneui/widgets/WidgetRegistry.h>
 #include <tuneui/widgets/WidgetFactory.h>
@@ -364,6 +366,91 @@ TEST(MathRect, OrthoPixelsMapsTopLeftAndBottomRight) {
     // Degenerate sizes fall back to identity instead of producing NaNs.
     EXPECT_EQ(orthoPixels(0.0f, 600.0f), glm::mat4(1.0f));
     EXPECT_EQ(orthoPixels(800.0f, 600.0f, 0.0f), glm::mat4(1.0f));
+}
+
+
+// ---------------------------------------------------------------------------
+// InputDispatcher
+// ---------------------------------------------------------------------------
+
+TEST(InputDispatcher, HoverAndClickOnlyOnReleaseInsideButton) {
+    Widget root("Page", "root");
+    root.layoutStyle().bounds = Rect{0, 0, 200, 100};
+    auto button = std::make_unique<Widget>("Button", "ok");
+    button->layoutStyle().bounds = Rect{20, 20, 80, 30};
+    Widget& buttonRef = root.addChild(std::move(button));
+    LayoutEngine::calculate(root);
+
+    int clicks = 0;
+    buttonRef.setOnClick([&] { ++clicks; });
+
+    InputState input;
+    input.onCursorEnter(true);
+    input.onMouseMove(40, 30);
+    InputDispatcher dispatcher;
+    dispatcher.update(root, input);
+    EXPECT_TRUE(buttonRef.isHovered());
+
+    input.onMouseButton(MouseButton::Left, true);
+    dispatcher.update(root, input);
+    EXPECT_TRUE(buttonRef.isPressed());
+    EXPECT_EQ(clicks, 0);
+
+    input.endFrame();
+    input.onMouseButton(MouseButton::Left, false);
+    dispatcher.update(root, input);
+    EXPECT_FALSE(buttonRef.isPressed());
+    EXPECT_EQ(clicks, 1);
+}
+
+TEST(InputDispatcher, DraggingOutsideDoesNotActivateButton) {
+    Widget root("Page", "root");
+    root.layoutStyle().bounds = Rect{0, 0, 200, 100};
+    auto button = std::make_unique<Widget>("Button", "ok");
+    button->layoutStyle().bounds = Rect{20, 20, 80, 30};
+    Widget& buttonRef = root.addChild(std::move(button));
+    LayoutEngine::calculate(root);
+
+    int clicks = 0;
+    buttonRef.setOnClick([&] { ++clicks; });
+    InputState input;
+    input.onCursorEnter(true);
+    input.onMouseMove(40, 30);
+    InputDispatcher dispatcher;
+    dispatcher.update(root, input);
+    input.onMouseButton(MouseButton::Left, true);
+    dispatcher.update(root, input);
+    input.endFrame();
+    input.onMouseMove(180, 80);
+    input.onMouseButton(MouseButton::Left, false);
+    dispatcher.update(root, input);
+    EXPECT_EQ(clicks, 0);
+    EXPECT_FALSE(buttonRef.isPressed());
+}
+
+TEST(InputDispatcher, DisabledButtonCannotBeHoveredOrClicked) {
+    Widget root("Page", "root");
+    root.layoutStyle().bounds = Rect{0, 0, 200, 100};
+    auto button = std::make_unique<Widget>("Button", "ok");
+    button->layoutStyle().bounds = Rect{20, 20, 80, 30};
+    button->setEnabled(false);
+    Widget& buttonRef = root.addChild(std::move(button));
+    LayoutEngine::calculate(root);
+
+    int clicks = 0;
+    buttonRef.setOnClick([&] { ++clicks; });
+    InputState input;
+    input.onCursorEnter(true);
+    input.onMouseMove(40, 30);
+    InputDispatcher dispatcher;
+    dispatcher.update(root, input);
+    EXPECT_FALSE(buttonRef.isHovered());
+    input.onMouseButton(MouseButton::Left, true);
+    dispatcher.update(root, input);
+    input.endFrame();
+    input.onMouseButton(MouseButton::Left, false);
+    dispatcher.update(root, input);
+    EXPECT_EQ(clicks, 0);
 }
 
 } // namespace tuneui

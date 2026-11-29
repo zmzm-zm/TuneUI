@@ -101,6 +101,16 @@ void Widget::setVisible(bool visible) {
     if (parent_) parent_->markPaintDirty();
 }
 
+void Widget::setEnabled(bool enabled) {
+    if (enabled_ == enabled) return;
+    enabled_ = enabled;
+    if (!enabled_) {
+        hovered_ = false;
+        pressed_ = false;
+    }
+    markPaintDirty();
+}
+
 void Widget::setFloor(int floor) {
     if (floor_ == floor) return;
     floor_ = floor;
@@ -157,7 +167,12 @@ const Property* Widget::property(const std::string& name) const {
 
 void Widget::render(Renderer& renderer) {
     // Any widget with a Color-valued background property paints its bounds.
-    if (const Property* background = property("background")) {
+    const char* stateProperty = !enabled_ ? "disabledBackground"
+        : (pressed_ ? "pressedBackground" : (hovered_ ? "hoverBackground" : "background"));
+    const Property* background = property(stateProperty);
+    if (background == nullptr && stateProperty[0] != 'b')
+        background = property("background");
+    if (background != nullptr) {
         if (const auto* color = std::get_if<Color>(&background->value))
             renderer.drawRect(computedBounds_, *color);
     }

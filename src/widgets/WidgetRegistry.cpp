@@ -55,6 +55,9 @@ void registerBuiltinWidgets(WidgetRegistry& registry) {
         {"text", DescriptorValueType::String, std::string{}, true, true, false, true},
         {"enabled", DescriptorValueType::Boolean, true, true, false, false, true},
         {"background", DescriptorValueType::Color, Color(0.18f, 0.36f, 0.68f, 1.0f), true, true, false, true},
+        {"hoverBackground", DescriptorValueType::Color, Color(0.25f, 0.46f, 0.80f, 1.0f), true, true, false, true},
+        {"pressedBackground", DescriptorValueType::Color, Color(0.12f, 0.28f, 0.55f, 1.0f), true, true, false, true},
+        {"disabledBackground", DescriptorValueType::Color, Color(0.22f, 0.23f, 0.26f, 1.0f), true, true, false, true},
         {"textColor", DescriptorValueType::Color, Color(1.0f), true, true, false, true},
         {"fontSize", DescriptorValueType::Number, 16.0, true, true, true, true}
     });

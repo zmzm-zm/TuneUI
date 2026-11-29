@@ -42,3 +42,14 @@ horizontal alignment are supported.
 ```powershell
 .\build\examples\tuneui_demo.exe --font C:\Windows\Fonts\arial.ttf
 ```
+
+
+## Pointer interaction
+
+The demo wires runtime click callbacks to both sample buttons. Move the pointer over a
+button to see its hover color, hold the left mouse button to see its pressed color,
+and release over the same button to trigger a message in the console. Releasing outside
+the button cancels the click.
+
+See [`docs/INPUT_AND_INTERACTION.md`](../docs/INPUT_AND_INTERACTION.md) for the
+`InputDispatcher` API and current limitations.

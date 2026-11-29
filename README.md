@@ -61,3 +61,9 @@ line wrapping, text measurement, and cached fonts by ID. Built-in `Label` and
 
 UTF-8 shaping, CJK glyph ranges, font fallback, and advanced paragraph layout
 are not part of this phase.
+
+
+## Pointer interaction
+
+TuneUI now includes a frame-based `InputDispatcher` for Button hover, press, release,
+and runtime click callbacks. See `docs/INPUT_AND_INTERACTION.md`.
