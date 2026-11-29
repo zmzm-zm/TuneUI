@@ -1,0 +1,18 @@
+{
+  "format": "tuneui",
+  "version": 1,
+  "name": "TuneUI Visual Demo",
+  "designSize": [1280, 720],
+  "settings": {
+    "scaleMode": "fit"
+  },
+  "resources": {},
+  "components": [],
+  "pages": [
+    {
+      "id": "main",
+      "source": "pages/main.json"
+    }
+  ],
+  "startupPage": "main"
+}

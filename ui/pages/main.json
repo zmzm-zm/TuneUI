@@ -1,0 +1,97 @@
+{
+  "id": "main",
+  "background": [0.055, 0.065, 0.085, 1.0],
+  "layers": [
+    {
+      "id": "background",
+      "zIndex": 0,
+      "clip": false,
+      "layout": { "mode": "absolute" },
+      "children": [
+        {
+          "id": "main-panel",
+          "type": "Panel",
+          "layout": {
+            "mode": "absolute",
+            "position": [72, 64],
+            "size": [1136, 592]
+          },
+          "properties": {
+            "background": [0.105, 0.125, 0.16, 1.0]
+          },
+          "children": [
+            {
+              "id": "header-panel",
+              "type": "Panel",
+              "layout": {
+                "mode": "absolute",
+                "position": [28, 28],
+                "size": [1080, 112]
+              },
+              "properties": {
+                "background": [0.14, 0.18, 0.24, 1.0]
+              },
+              "children": []
+            },
+            {
+              "id": "left-card",
+              "type": "Panel",
+              "layout": {
+                "mode": "absolute",
+                "position": [28, 164],
+                "size": [520, 360]
+              },
+              "properties": {
+                "background": [0.13, 0.16, 0.205, 1.0]
+              },
+              "children": []
+            },
+            {
+              "id": "right-card",
+              "type": "Panel",
+              "layout": {
+                "mode": "absolute",
+                "position": [568, 164],
+                "size": [512, 360]
+              },
+              "properties": {
+                "background": [0.13, 0.16, 0.205, 1.0]
+              },
+              "children": []
+            },
+            {
+              "id": "primary-button",
+              "type": "Button",
+              "layout": {
+                "mode": "absolute",
+                "position": [28, 540],
+                "size": [220, 36]
+              },
+              "properties": {
+                "text": "Continue",
+                "enabled": true,
+                "background": [0.22, 0.43, 0.78, 1.0]
+              },
+              "children": []
+            },
+            {
+              "id": "secondary-button",
+              "type": "Button",
+              "layout": {
+                "mode": "absolute",
+                "position": [264, 540],
+                "size": [160, 36]
+              },
+              "properties": {
+                "text": "Cancel",
+                "enabled": true,
+                "background": [0.23, 0.27, 0.34, 1.0]
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

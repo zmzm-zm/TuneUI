@@ -1,15 +1,49 @@
+# TuneUI
 
-## JSON UI documents
+TuneUI is a C++20 retained-mode UI library built on GLFW and OpenGL. The current
+work-in-progress architecture uses JSON project/page files as the persistent UI
+configuration, converts document nodes into a separate runtime widget tree, and
+renders that tree through the TuneUI renderer.
 
-TuneUI is being migrated to a JSON-first UI document architecture. The first document layer is available under `tuneui/document/Document.h` and supports loading a project manifest, loading referenced page files, validating structural and path constraints, querying nodes, recording revisions/ChangeSets, and saving page/project JSON.
+## Current capabilities
 
-See [docs/JSON_FORMAT.md](docs/JSON_FORMAT.md) for the version 1 file format and examples. Draft 2020-12 schemas are provided in `ui/schemas/`.
+- JSON project manifest and separately stored page documents
+- Structural validation and project-root-confined resource references
+- Document revisions and `ChangeSet` tracking for document mutations
+- Widget type registry and JSON-to-runtime `WidgetFactory`
+- Built-in `Panel`, `Label`, and `Button` widget descriptors
+- Absolute, horizontal, and vertical layout foundations
+- Solid-color rectangle rendering for widgets with a `background` property
 
-The document model is intentionally separate from the existing runtime `Widget` tree. Runtime reconciliation, registered widget property validation, template instantiation, and live socket debugging are later stages; the JSON loader does not yet create or mutate runtime Widgets.
+Text rendering, input-driven button behavior, runtime reconciliation/hot reload,
+and the socket debugger are not implemented yet.
 
+## Build
 
-### Current JSON widget rendering milestone
+The current project targets MinGW-w64 GCC on Windows. Configure with Ninja:
 
-The JSON-to-runtime path can now assign page/layer logical bounds and paint
-solid-color `Panel` and `Button` rectangles through `renderWidgetTree`. Text
-rendering and interactive control behavior remain future work.
+```powershell
+cmake -S . -B build -G Ninja -DTUNEUI_BUILD_EXAMPLES=ON -DTUNEUI_BUILD_TESTS=ON
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+## Run the visual demo
+
+The repository has one maintained example, `tuneui_demo`. It loads the real
+`ui/project.json` manifest and `ui/pages/main.json` page, creates the runtime
+widget tree with `WidgetRegistry` and `WidgetFactory`, then renders it in an
+OpenGL window.
+
+```powershell
+.\build\examples\tuneui_demo.exe
+```
+
+For a finite display smoke test:
+
+```powershell
+.\build\examples\tuneui_demo.exe --frames 3
+```
+
+See [examples/README.md](examples/README.md) for command-line options and
+[docs/JSON_FORMAT.md](docs/JSON_FORMAT.md) for the document format.
