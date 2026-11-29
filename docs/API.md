@@ -1,6 +1,6 @@
 # TuneUI API 参考
 
-面向使用 TuneUI 的应用开发者。本文件是公开接口与语义的**唯一来源**；当前覆盖第 1 阶段 + 进入第 2 阶段前的加固（平台层、渲染层、Page/Floor、DPI 与输入契约）。
+面向使用 TuneUI 的应用开发者。本文件是公开接口与语义的**唯一来源**；当前覆盖第 1 阶段平台与渲染 API，以及第 2 阶段基础层：保留模式组件树、属性元数据、基础布局与脏标记。2.3 核心控件尚未包含在本 API 中。
 
 - 头文件目录：`include/tuneui/`
 - 命名空间：`tuneui`
@@ -21,7 +21,10 @@
 6. [Texture](#6-texture)
 7. [Page / Floor](#7-page--floor)
 8. [Math](#8-math)
-9. [常见问题与坑](#9-常见问题与坑)
+9. [Widget / 组件树](#9-widget--组件树)
+10. [Property / 属性系统](#10-property--属性系统)
+11. [Layout / 布局](#11-layout--布局)
+12. [常见问题与坑](#12-常见问题与坑)
 
 ---
 
@@ -714,7 +717,233 @@ bool rectsEqual(const Rect& a, const Rect& b);
 
 ---
 
-## 9. 常见问题与坑
+## 9. Widget / 组件树
+
+`#include <tuneui/ui/Widget.h>`
+
+`Widget` 是 TuneUI 第 2 阶段保留模式 UI 的基础节点。它负责节点身份、父子关系、布局约束、可见性、绘制排序、属性容器和脏标记；它本身不是具体控件。默认 `render(Renderer&)` 不绘制任何内容，具体控件应继承 `Widget` 并重写 `render()`。
+
+### 9.1 最小用法
+
+```cpp
+#include <memory>
+#include <tuneui/ui/Widget.h>
+#include <tuneui/ui/Layout.h>
+
+using namespace tuneui;
+
+Widget root("Root", "root");
+root.setBounds({0, 0, 800, 600});
+root.layoutStyle().mode = LayoutMode::Vertical;
+root.layoutStyle().spacing = 8.0f;
+
+// 具体控件稍后由应用或控件模块派生实现。
+auto child = std::make_unique<Widget>("Placeholder", "inspector");
+child->setBounds({0, 0, 800, 120});
+child->setProperty("enabled", true, true, false);
+root.addChild(std::move(child));
+
+LayoutEngine::calculate(root);
+// 必须在 Renderer 的活动帧内调用。
+renderWidgetTree(root, renderer);
+```
+
+### 9.2 构造与树关系
+
+| 接口 | 说明 |
+| --- | --- |
+| `Widget(std::string type, std::string key)` | 创建节点。`type` 是节点类型名，`key` 是父节点内稳定的局部键。 |
+| `virtual ~Widget()` | 虚析构。 |
+| `Widget(const Widget&)` / `operator=(const Widget&)` | 禁止复制。 |
+| `Widget(Widget&&)` / `operator=(Widget&&)` | 禁止移动，保证树节点地址稳定。 |
+| `id()` / `key()` / `type()` | 分别返回完整路径 ID、局部 key、类型名。 |
+| `parent()` | 返回父节点；根节点为 `nullptr`。 |
+| `children()` | 返回按插入顺序排列的子节点 `unique_ptr` 列表，只读访问。 |
+| `addChild(std::unique_ptr<Widget>)` | 添加子节点并返回子节点引用。子节点不能已有父节点；同级 key 必须唯一。 |
+| `removeChild(const std::string& key)` | 按局部 key 脱离子节点并返回其 `unique_ptr`；找不到时返回空指针。 |
+| `findChild(key)` | 查找直接子节点；找不到返回 `nullptr`。 |
+| `findById(id)` | 按完整路径 ID 递归查找；找不到返回 `nullptr`。 |
+
+父节点通过 `std::unique_ptr` 拥有子节点，子节点的 `parent()` 是非拥有指针。不要自行 delete 子节点，也不要保存跨越父节点销毁的裸指针。
+
+### 9.3 稳定 ID 规则
+
+ID 由根节点到当前节点的 key 路径组成，例如 `root/toolbar/save`。路径段中的 `/` 与 `%` 会进行百分号转义。同一父节点下的 key 必须唯一。
+
+- key 应由应用层稳定管理；不要使用数组下标、显示文本或随机数作为 key。
+- 重命名 key 或改变父节点会改变完整路径 ID。
+- `removeChild()` 脱离的子树会重新以自身 key 为根计算相对路径 ID；重新挂载后会按新父路径重新分配 ID。
+- 当前 ID 是运行时树路径标识，不是 UUID，也没有自动持久化机制。
+
+### 9.4 几何、可见性与绘制顺序
+
+| 接口 | 说明 |
+| --- | --- |
+| `bounds()` | 返回布局计算后的矩形，单位为逻辑像素。 |
+| `layoutStyle()` | 非 const 版本返回可修改布局约束；访问时会标记布局脏。const 版本只读。直接编辑字段后，建议显式调用 `markLayoutDirty()`。 |
+| `setBounds(const Rect&)` | 设置请求矩形；发生变化时使布局失效。 |
+| `setVisible(bool)` / `isVisible()` | 设置或查询可见性。不可见节点及其整棵子树不会参与组件树绘制。 |
+| `setFloor(int)` / `floor()` | 设置或查询粗粒度绘制层级。数值越大越靠上。 |
+| `setZIndex(int)` / `zIndex()` | 设置或查询同一 floor 内的排序值。数值越大越靠上。 |
+
+`renderWidgetTree(root, renderer)` 会先深度优先收集可见节点，再按 `floor` 升序、`zIndex` 升序排序；两者相同时保持树遍历顺序。随后依序调用各节点的 `render(renderer)`。因此同 floor、同 zIndex 时，后遍历的节点后绘制。
+
+**重要边界：** 当前实现把收集到的节点统一排序，并非严格的父子子树绘制语义；父节点与子节点也可能因 floor/zIndex 不同而改变相对顺序。需要容器局部层叠语义时，应先统一相关节点的排序策略。
+
+`renderWidgetTree()` 要求 Renderer 已处于活动帧中；它不负责 `beginFrame()`、`endFrame()` 或交换缓冲。
+
+### 9.5 脏标记
+
+| 接口 | 说明 |
+| --- | --- |
+| `markLayoutDirty()` | 标记自身及后代布局失效，并向祖先传播失效。 |
+| `markPaintDirty()` | 标记自身需要重绘。 |
+| `isLayoutDirty()` / `isPaintDirty()` | 查询脏状态。 |
+| `clearPaintDirty()` | 清除自身绘制脏标记。 |
+
+当前脏标记是供后续增量更新使用的状态信息，**尚未实现按脏节点跳过绘制或局部重绘**。`renderWidgetTree()` 每次仍会遍历并调用所有可见节点的 `render()`。布局缓存也仍是基础实现：父节点重新布局时，当前实现会强制重新计算子树。
+
+### 9.6 自定义控件扩展点
+
+```cpp
+class MyControl : public tuneui::Widget {
+public:
+    MyControl() : Widget("MyControl", "my-control") {}
+
+    void render(tuneui::Renderer& renderer) override {
+        // 使用 Renderer 绘制该控件。
+    }
+
+protected:
+    void onPropertyChanged(const std::string& name) override {
+        Widget::onPropertyChanged(name);
+        // 根据属性更新派生状态。
+    }
+};
+```
+
+`onPropertyChanged()` 是 protected 虚函数。重写时如需保留基类默认的绘制脏标记行为，应调用 `Widget::onPropertyChanged(name)`。
+
+---
+
+## 10. Property / 属性系统
+
+`#include <tuneui/ui/Property.h>`
+
+属性系统为组件提供统一的具名值容器，供属性检查器、配置面板或后续序列化层使用。它只保存值和元数据，不负责创建具体编辑控件，也不直接提供 JSON 序列化。
+
+### 10.1 类型
+
+```cpp
+enum class PropertyType {
+    Boolean, Integer, Number, String, Vec2, Color, Rect
+};
+
+using PropertyValue = std::variant<
+    bool, std::int64_t, double, std::string, Vec2, Color, Rect>;
+
+struct Property {
+    std::string name;
+    PropertyValue value;
+    bool serializable = true;
+    bool affectsLayout = false;
+    PropertyType type() const;
+};
+```
+
+| `PropertyType` | `PropertyValue` 对应类型 | 常见用途 |
+| --- | --- | --- |
+| `Boolean` | `bool` | 开关状态 |
+| `Integer` | `std::int64_t` | 整数参数 |
+| `Number` | `double` | 浮点参数 |
+| `String` | `std::string` | 文本、名称 |
+| `Vec2` | `tuneui::Vec2` | 二维位置或尺寸 |
+| `Color` | `tuneui::Color` | 颜色 |
+| `Rect` | `tuneui::Rect` | 矩形参数 |
+
+### 10.2 Widget 属性接口
+
+| 接口 | 说明 |
+| --- | --- |
+| `setProperty(std::string name, PropertyValue value, bool serializable = true, bool affectsLayout = false)` | 按名称插入或替换属性；属性变化后调用 `onPropertyChanged(name)`。 |
+| `property(const std::string& name) const` | 返回属性只读指针；不存在时为 `nullptr`。 |
+| `properties() const` | 返回按插入顺序排列的只读属性列表。 |
+| `Property::type() const` | 根据 variant 当前持有的类型返回 `PropertyType`。 |
+
+`serializable` 只是“是否应被序列化”的元数据标记；本阶段没有序列化器。`affectsLayout=true` 时，设置该属性会触发布局脏标记；否则由属性变更回调负责更新控件状态。
+
+当前 `setProperty()` 不比较新旧值是否相同，重复设置相同值仍会走属性变更流程。属性列表按插入顺序保存；替换已有属性不会改变其位置。
+
+---
+
+## 11. Layout / 布局
+
+`#include <tuneui/ui/Layout.h>`
+
+布局系统根据 Widget 的请求矩形、盒模型和容器布局模式计算最终 `bounds()`。所有数值均使用逻辑像素。
+
+### 11.1 数据结构
+
+```cpp
+enum class LayoutMode { Absolute, Horizontal, Vertical };
+
+struct BoxModel {
+    float marginLeft, marginTop, marginRight, marginBottom;
+    float paddingLeft, paddingTop, paddingRight, paddingBottom;
+    float borderLeft, borderTop, borderRight, borderBottom;
+};
+
+struct LayoutStyle {
+    Rect bounds{};
+    BoxModel box{};
+    LayoutMode mode = LayoutMode::Absolute;
+    float spacing = 0.0f;
+};
+```
+
+- `bounds` 是该 Widget 的请求矩形。对根节点而言，它同时确定布局根区域。
+- `box` 保存四边 margin、padding、border。
+- `mode` 决定该容器如何安排直接子节点。
+- `spacing` 是水平或垂直线性布局中相邻子项之间的间距。
+
+### 11.2 布局模式
+
+| 模式 | 行为 |
+| --- | --- |
+| `Absolute` | 子节点的 x/y 相对于父节点内容区；子节点请求宽高作为基础尺寸，再扣除 margin。 |
+| `Horizontal` | 子节点沿水平方向按插入顺序排列；主轴使用子节点请求宽度与左右 margin，交叉轴填充父内容区并扣除上下 margin。 |
+| `Vertical` | 子节点沿垂直方向按插入顺序排列；主轴使用子节点请求高度与上下 margin，交叉轴填充父内容区并扣除左右 margin。 |
+
+父节点内容区 = 分配给父节点的矩形扣除四边 border 与 padding。margin 参与子项外部占位，不属于父内容区。
+
+线性布局不会自动拉伸主轴尺寸，也没有 flex、百分比、自动换行、文本测量或约束求解。子节点的主轴尺寸来自其请求 `layoutStyle().bounds`。
+
+### 11.3 LayoutEngine
+
+| 接口 | 说明 |
+| --- | --- |
+| `static void LayoutEngine::calculate(Widget& root)` | 以 root 的请求 bounds 为根区域，计算布局并更新各节点的 `bounds()`。 |
+
+调用示例：
+
+```cpp
+root.setBounds({0, 0, 800, 600});
+root.layoutStyle().mode = tuneui::LayoutMode::Vertical;
+root.layoutStyle().spacing = 8.0f;
+
+// 配置完树和布局约束后执行。
+tuneui::LayoutEngine::calculate(root);
+```
+
+### 11.4 布局缓存与当前限制
+
+布局节点带有 layout dirty 状态。调用 `setBounds()`、`markLayoutDirty()` 或通过非 const `layoutStyle()` 访问修改约束后，应重新计算布局。布局计算完成后会清除已处理节点的布局脏标记。
+
+当前实现对子节点递归计算时使用强制重算，因此尚不能视为完整的增量布局缓存。直接通过可变 `layoutStyle()` 引用修改字段时，访问 getter 会先标记布局脏；若长期保存该引用并在之后修改，修改动作本身不会再次触发失效。建议在完成一组直接字段修改后显式调用 `markLayoutDirty()`，并避免长期保存可变引用。
+
+---
+
+## 12. 常见问题与坑
 
 ### 图片上下颠倒 / UV 不对
 

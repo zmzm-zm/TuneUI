@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tuneui.dev/schema/resource.schema.json",
+  "title": "TuneUI Resource",
+  "type": "object",
+  "required": ["type", "path"],
+  "properties": {
+    "type": {"enum": ["texture", "font", "audio", "data"]},
+    "path": {"type": "string", "minLength": 1}
+  },
+  "additionalProperties": false
+}

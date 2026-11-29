@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tuneui.dev/schema/layout.schema.json",
+  "$defs": {
+    "dimension": {"oneOf": [{"type": "number", "minimum": 0}, {"enum": ["fit", "fill"]}]},
+    "layout": {
+      "type": "object",
+      "properties": {
+        "mode": {"enum": ["absolute", "horizontal", "vertical"]},
+        "position": {"type": "array", "prefixItems": [{"type": "number"}, {"type": "number"}], "minItems": 2, "maxItems": 2},
+        "size": {"type": "array", "prefixItems": [{"$ref": "#/$defs/dimension"}, {"$ref": "#/$defs/dimension"}], "minItems": 2, "maxItems": 2},
+        "spacing": {"type": "number", "minimum": 0},
+        "padding": {"type": "number", "minimum": 0},
+        "margin": {"type": "number", "minimum": 0},
+        "align": {"enum": ["start", "center", "end", "stretch"]}
+      },
+      "additionalProperties": false
+    },
+    "layer": {
+      "type": "object",
+      "required": ["id", "children"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "zIndex": {"type": "integer"},
+        "clip": {"type": "boolean"},
+        "layout": {"$ref": "#/$defs/layout"},
+        "children": {"type": "array", "items": {"$ref": "widget.schema.json"}}
+      },
+      "additionalProperties": false
+    }
+  }
+}

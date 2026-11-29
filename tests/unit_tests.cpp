@@ -365,3 +365,65 @@ TEST(MathRect, OrthoPixelsMapsTopLeftAndBottomRight) {
 }
 
 } // namespace tuneui
+
+// ---------------------------------------------------------------------------
+// UIDocument (JSON document model; does not require a graphics context)
+// ---------------------------------------------------------------------------
+
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <tuneui/document/Document.h>
+
+namespace {
+class TemporaryProject {
+public:
+    TemporaryProject() {
+        // Some Windows/CLion environments expose TEMP but deny creating files
+        // beneath it. Use the test process working directory instead, which is
+        // already a writable build directory, and give each fixture a unique
+        // name so parallel test processes do not collide.
+        const auto nonce = std::chrono::steady_clock::now()
+                               .time_since_epoch()
+                               .count();
+        root = std::filesystem::current_path() /
+               ("tuneui_document_test_" + std::to_string(nonce));
+        std::filesystem::create_directories(root / "pages");
+        std::ofstream page(root / "pages/main.json");
+        page << R"({"id":"main","layers":[{"id":"content","children":[{"id":"heading","type":"Label","layout":{"mode":"absolute","position":[10,10],"size":[200,40]},"properties":{"text":"Hello"}}]}]})";
+        std::ofstream project(root / "project.json");
+        project << R"({"format":"tuneui","version":1,"name":"Test","designSize":[1280,720],"pages":[{"id":"main","source":"pages/main.json"}],"startupPage":"main"})";
+    }
+    ~TemporaryProject() { std::error_code ec; std::filesystem::remove_all(root, ec); }
+    std::filesystem::path root;
+};
+}
+
+TEST(UIDocument, LoadsProjectAndPageFiles) {
+    TemporaryProject project;
+    tuneui::UIDocument document;
+    ASSERT_TRUE(document.load(project.root / "project.json")) << (document.errors().empty() ? "" : document.errors().front().message);
+    ASSERT_EQ(document.data().pages.size(), 1u);
+    ASSERT_NE(document.findNode("heading"), nullptr);
+    EXPECT_EQ(document.findNode("heading")->properties["text"], "Hello");
+}
+
+TEST(UIDocument, MutationsCreateRevisionAndChangeSet) {
+    TemporaryProject project;
+    tuneui::UIDocument document;
+    ASSERT_TRUE(document.load(project.root / "project.json"));
+    EXPECT_TRUE(document.setProperty("heading", "text", "Updated"));
+    EXPECT_EQ(document.revision(), 1u);
+    ASSERT_EQ(document.lastChangeSet().changes.size(), 1u);
+    EXPECT_EQ(document.lastChangeSet().changes.front().kind, tuneui::ChangeSet::Kind::PropertyChanged);
+}
+
+TEST(UIDocument, RejectsProjectPathTraversal) {
+    TemporaryProject project;
+    std::ofstream out(project.root / "project.json", std::ios::trunc);
+    out << R"({"format":"tuneui","version":1,"name":"Test","designSize":[1280,720],"pages":[{"id":"main","source":"../outside.json"}],"startupPage":"main"})";
+    out.close();
+    tuneui::UIDocument document;
+    EXPECT_FALSE(document.load(project.root / "project.json"));
+    ASSERT_FALSE(document.errors().empty());
+}

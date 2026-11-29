@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tuneui.dev/schema/project.schema.json",
+  "title": "TuneUI Project",
+  "type": "object",
+  "required": ["format", "version", "name", "designSize", "pages", "startupPage"],
+  "properties": {
+    "format": {"const": "tuneui"},
+    "version": {"const": 1},
+    "name": {"type": "string", "minLength": 1},
+    "designSize": {"$ref": "#/$defs/size"},
+    "settings": {"type": "object", "properties": {"defaultFont": {"type": "string"}}, "additionalProperties": true},
+    "resources": {"type": "object", "additionalProperties": {"$ref": "#/$defs/resource"}},
+    "components": {"type": "array", "items": {"$ref": "#/$defs/reference"}},
+    "pages": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/reference"}},
+    "startupPage": {"type": "string", "minLength": 1}
+  },
+  "$defs": {
+    "size": {"type": "array", "prefixItems": [{"type": "number", "exclusiveMinimum": 0}, {"type": "number", "exclusiveMinimum": 0}], "minItems": 2, "maxItems": 2},
+    "resource": {"type": "object", "required": ["type", "path"], "properties": {"type": {"type": "string", "minLength": 1}, "path": {"type": "string", "minLength": 1}}, "additionalProperties": false},
+    "reference": {"type": "object", "required": ["id", "source"], "properties": {"id": {"type": "string", "minLength": 1}, "source": {"type": "string", "minLength": 1}, "parameters": {"type": "object"}}, "additionalProperties": false}
+  },
+  "additionalProperties": false
+}

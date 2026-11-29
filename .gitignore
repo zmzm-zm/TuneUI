@@ -1,0 +1,29 @@
+
+# CMake 构建目录
+build/
+build-*/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+.ninja_deps
+.ninja_log
+
+# 编译产物
+*.o
+*.obj
+*.a
+*.lib
+*.dll
+*.exe
+*.pdb
+
+# IDE
+.idea/
+.vscode/
+.vs/
+
+# 系统文件
+.DS_Store
+Thumbs.db

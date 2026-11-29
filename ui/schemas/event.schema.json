@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tuneui.dev/schema/event.schema.json",
+  "title": "TuneUI Event Binding",
+  "description": "Declarative action reference. Executable code is never embedded in JSON.",
+  "type": "object",
+  "properties": {
+    "onClick": {"$ref": "#/$defs/action"},
+    "onHover": {"$ref": "#/$defs/action"},
+    "onChange": {"$ref": "#/$defs/action"},
+    "onFocus": {"$ref": "#/$defs/action"},
+    "onBlur": {"$ref": "#/$defs/action"}
+  },
+  "additionalProperties": {"$ref": "#/$defs/action"},
+  "$defs": {
+    "action": {"type": "object", "required": ["action"], "properties": {"action": {"type": "string", "minLength": 1}, "arguments": {"type": "object"}}, "additionalProperties": false}
+  }
+}

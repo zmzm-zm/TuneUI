@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tuneui.dev/schema/page.schema.json",
+  "title": "TuneUI Page",
+  "type": "object",
+  "required": ["id", "layers"],
+  "properties": {
+    "id": {"type": "string", "minLength": 1},
+    "background": {"type": "array", "prefixItems": [{"type": "number"}, {"type": "number"}, {"type": "number"}, {"type": "number"}], "minItems": 4, "maxItems": 4},
+    "layers": {"type": "array", "items": {"$ref": "layout.schema.json#/$defs/layer"}}
+  },
+  "additionalProperties": false
+}

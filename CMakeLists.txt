@@ -88,6 +88,14 @@ add_library(TuneUI STATIC
     src/render/Texture.cpp
     src/render/Renderer.cpp
     src/render/Page.cpp
+
+    # UI
+    src/ui/Layout.cpp
+    src/ui/Property.cpp
+    src/ui/Widget.cpp
+
+    # JSON document model
+    src/document/Document.cpp
 )
 
 add_library(TuneUI::TuneUI ALIAS TuneUI)
@@ -242,3 +250,13 @@ if(TUNEUI_BUILD_TESTS AND BUILD_TESTING)
 
     add_subdirectory(tests)
 endif()
+
+# Install the JSON format schemas for editors and external tooling.
+install(
+    DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/ui/schemas/"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/TuneUI/schemas"
+)
+install(
+    FILES "${CMAKE_CURRENT_SOURCE_DIR}/docs/JSON_FORMAT.md"
+    DESTINATION "${CMAKE_INSTALL_DOCDIR}"
+)

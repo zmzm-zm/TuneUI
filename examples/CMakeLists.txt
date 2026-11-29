@@ -4,8 +4,9 @@
 add_executable(tuneui_platform_test platform_test/main.cpp)
 add_executable(tuneui_render_test render_test/main.cpp)
 add_executable(tuneui_page_test page_test/main.cpp)
+add_executable(tuneui_widget_basic_test widget_basic_test/main.cpp)
 
-foreach (example tuneui_platform_test tuneui_render_test tuneui_page_test)
+foreach (example tuneui_platform_test tuneui_render_test tuneui_page_test tuneui_widget_basic_test)
     target_link_libraries(${example} PRIVATE TuneUI)
 
     if (MSVC)

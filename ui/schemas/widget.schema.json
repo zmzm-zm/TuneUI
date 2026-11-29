@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tuneui.dev/schema/widget.schema.json",
+  "title": "TuneUI Widget Node",
+  "type": "object",
+  "required": ["id", "type"],
+  "properties": {
+    "id": {"type": "string", "minLength": 1},
+    "type": {"type": "string", "minLength": 1},
+    "layout": {"$ref": "layout.schema.json#/$defs/layout"},
+    "properties": {"type": "object"},
+    "events": {"type": "object"},
+    "extensions": {"type": "object"},
+    "children": {"type": "array", "items": {"$ref": "widget.schema.json"}}
+  },
+  "additionalProperties": false
+}

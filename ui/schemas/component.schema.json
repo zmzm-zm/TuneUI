@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tuneui.dev/schema/component.schema.json",
+  "title": "TuneUI Component Template",
+  "type": "object",
+  "required": ["id", "root"],
+  "properties": {
+    "id": {"type": "string", "minLength": 1},
+    "parameters": {"type": "object", "additionalProperties": {"type": "object", "required": ["type"], "properties": {"type": {"enum": ["string", "number", "integer", "boolean", "color", "resource"]}, "default": {}, "required": {"type": "boolean"}}, "additionalProperties": false}},
+    "root": {"$ref": "widget.schema.json"}
+  },
+  "additionalProperties": false
+}
