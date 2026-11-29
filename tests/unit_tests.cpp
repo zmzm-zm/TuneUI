@@ -8,6 +8,8 @@
 
 #include <tuneui/platform/InputState.h>
 #include <tuneui/render/Math.h>
+#include <tuneui/widgets/WidgetRegistry.h>
+#include <tuneui/widgets/WidgetFactory.h>
 
 namespace tuneui {
 namespace {
@@ -426,4 +428,139 @@ TEST(UIDocument, RejectsProjectPathTraversal) {
     tuneui::UIDocument document;
     EXPECT_FALSE(document.load(project.root / "project.json"));
     ASSERT_FALSE(document.errors().empty());
+}
+
+
+// ---------------------------------------------------------------------------
+// WidgetRegistry / WidgetFactory
+// ---------------------------------------------------------------------------
+
+TEST(WidgetRegistry, RegistersAndFindsWidgetDescriptors) {
+    tuneui::WidgetRegistry registry;
+    tuneui::registerBuiltinWidgets(registry);
+
+    const auto* label = registry.find("Label");
+    ASSERT_NE(label, nullptr);
+    EXPECT_EQ(label->type, "Label");
+    ASSERT_NE(label->findProperty("text"), nullptr);
+    EXPECT_EQ(label->findProperty("text")->type, tuneui::DescriptorValueType::String);
+    EXPECT_NE(registry.find("Button"), nullptr);
+    EXPECT_NE(registry.find("Panel"), nullptr);
+    EXPECT_EQ(registry.find("Missing"), nullptr);
+}
+
+TEST(WidgetRegistry, RejectsInvalidAndDuplicateDescriptors) {
+    tuneui::WidgetRegistry registry;
+    tuneui::WidgetDescriptor invalid;
+    invalid.type = "NoCreator";
+    EXPECT_FALSE(registry.registerWidget(std::move(invalid)));
+
+    tuneui::WidgetDescriptor duplicate;
+    duplicate.type = "DuplicateProperties";
+    duplicate.creator = [](const std::string& key) {
+        return std::make_unique<tuneui::Widget>("DuplicateProperties", key);
+    };
+    duplicate.properties = {
+        {"value", tuneui::DescriptorValueType::String},
+        {"value", tuneui::DescriptorValueType::String}
+    };
+    EXPECT_FALSE(registry.registerWidget(std::move(duplicate)));
+
+    tuneui::WidgetDescriptor valid;
+    valid.type = "Custom";
+    valid.creator = [](const std::string& key) {
+        return std::make_unique<tuneui::Widget>("Custom", key);
+    };
+    ASSERT_TRUE(registry.registerWidget(std::move(valid)));
+    EXPECT_FALSE(registry.registerWidget(tuneui::WidgetDescriptor{
+        "Custom", {}, [](const std::string& key) {
+            return std::make_unique<tuneui::Widget>("Custom", key);
+        }
+    }));
+    EXPECT_TRUE(registry.unregisterWidget("Custom"));
+    EXPECT_FALSE(registry.unregisterWidget("Custom"));
+}
+
+TEST(WidgetRegistry, ListsTypesInStableSortedOrder) {
+    tuneui::WidgetRegistry registry;
+    tuneui::registerBuiltinWidgets(registry);
+    const auto types = registry.registeredTypes();
+    ASSERT_EQ(types.size(), 3u);
+    EXPECT_EQ(types[0], "Button");
+    EXPECT_EQ(types[1], "Label");
+    EXPECT_EQ(types[2], "Panel");
+}
+
+TEST(WidgetFactory, CreatesRuntimeTreeAndAppliesProperties) {
+    TemporaryProject project;
+    tuneui::UIDocument document;
+    ASSERT_TRUE(document.load(project.root / "project.json"));
+
+    tuneui::WidgetRegistry registry;
+    tuneui::registerBuiltinWidgets(registry);
+    tuneui::WidgetFactory factory(registry);
+    auto tree = factory.create(document, "main");
+
+    ASSERT_TRUE(tree.valid()) << (tree.errors().empty() ? "" : tree.errors().front());
+    ASSERT_NE(tree.root, nullptr);
+    ASSERT_EQ(tree.nodes.size(), 1u);
+    const auto* heading = tree.nodes.at("heading");
+    ASSERT_NE(heading, nullptr);
+    EXPECT_EQ(heading->type(), "Label");
+    ASSERT_NE(heading->property("text"), nullptr);
+    EXPECT_EQ(std::get<std::string>(heading->property("text")->value), "Hello");
+    EXPECT_NE(heading->property("fontSize"), nullptr); // descriptor default
+    EXPECT_EQ(heading->parent()->type(), "Layer");
+}
+
+TEST(WidgetFactory, ReportsUnknownWidgetTypes) {
+    TemporaryProject project;
+    {
+        std::ofstream page(project.root / "pages/main.json", std::ios::trunc);
+        page << R"({"id":"main","layers":[{"id":"content","children":[{"id":"unknown","type":"NotRegistered","layout":{},"properties":{}}]}]})";
+    }
+    tuneui::UIDocument document;
+    ASSERT_TRUE(document.load(project.root / "project.json"));
+    tuneui::WidgetRegistry registry;
+    tuneui::registerBuiltinWidgets(registry);
+    tuneui::WidgetFactory factory(registry);
+
+    auto tree = factory.create(document, "main");
+    EXPECT_FALSE(tree.valid());
+    EXPECT_EQ(tree.root, nullptr);
+    ASSERT_FALSE(tree.errors().empty());
+    EXPECT_NE(tree.errors().front().find("unknown widget type"), std::string::npos);
+}
+
+TEST(WidgetFactory, ReportsUnknownAndMismatchedProperties) {
+    TemporaryProject project;
+    {
+        std::ofstream page(project.root / "pages/main.json", std::ios::trunc);
+        page << R"({"id":"main","layers":[{"id":"content","children":[{"id":"heading","type":"Label","layout":{},"properties":{"notAProperty":1,"text":42}}]}]})";
+    }
+    tuneui::UIDocument document;
+    ASSERT_TRUE(document.load(project.root / "project.json"));
+    tuneui::WidgetRegistry registry;
+    tuneui::registerBuiltinWidgets(registry);
+    tuneui::WidgetFactory factory(registry);
+
+    auto tree = factory.create(document, "main");
+    EXPECT_FALSE(tree.valid());
+    ASSERT_GE(tree.errors().size(), 2u);
+    EXPECT_NE(tree.errors()[0].find("unknown property"), std::string::npos);
+    EXPECT_NE(tree.errors()[1].find("invalid value type"), std::string::npos);
+}
+
+TEST(WidgetFactory, ReportsMissingPage) {
+    TemporaryProject project;
+    tuneui::UIDocument document;
+    ASSERT_TRUE(document.load(project.root / "project.json"));
+    tuneui::WidgetRegistry registry;
+    tuneui::registerBuiltinWidgets(registry);
+    tuneui::WidgetFactory factory(registry);
+
+    const auto tree = factory.create(document, "does-not-exist");
+    EXPECT_FALSE(tree.valid());
+    ASSERT_FALSE(tree.errors().empty());
+    EXPECT_NE(tree.errors().front().find("Page not found"), std::string::npos);
 }

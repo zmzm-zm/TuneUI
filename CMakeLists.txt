@@ -96,6 +96,10 @@ add_library(TuneUI STATIC
 
     # JSON document model
     src/document/Document.cpp
+
+    # Widget descriptors and JSON-to-runtime factory
+    src/widgets/WidgetRegistry.cpp
+    src/widgets/WidgetFactory.cpp
 )
 
 add_library(TuneUI::TuneUI ALIAS TuneUI)
