@@ -1024,3 +1024,14 @@ tuneui::LayoutEngine::calculate(root);
 - [STYLE.md](STYLE.md)：命名与代码风格（贡献者）
 - [PROGRESS.md](../PROGRESS.md)：历史实施记录与当时的验证结果（快照，不作现状依据）
 - [TODO.md](../TODO.md)：任务清单、优先级与里程碑
+
+
+## Font / FontManager (Phase 4)
+
+`<tuneui/render/Font.h>` provides a TrueType bitmap-atlas font and a small
+`FontManager` cache keyed by application-defined IDs. Load fonts only while a
+valid OpenGL context exists, and destroy the manager before its Window. The
+initial atlas supports printable ASCII (32–127); UTF-8 shaping and CJK glyph
+coverage are future work. `Font::drawText` uses a top-left logical-pixel origin,
+and `measureText` measures a single line. `renderWidgetTree(root, renderer,
+font)` optionally supplies the font used by built-in Label and Button widgets.

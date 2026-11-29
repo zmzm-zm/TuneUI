@@ -5,6 +5,7 @@
 #include <utility>
 
 #include <tuneui/render/Renderer.h>
+#include <tuneui/render/Font.h>
 #include <tuneui/ui/Layout.h>
 
 namespace tuneui {
@@ -155,12 +156,51 @@ const Property* Widget::property(const std::string& name) const {
 }
 
 void Widget::render(Renderer& renderer) {
-    // The first built-in visual primitive: any widget with a Color-valued
-    // "background" property paints its computed rectangle. Text and richer
-    // control states are intentionally handled by later rendering stages.
+    // Any widget with a Color-valued background property paints its bounds.
     if (const Property* background = property("background")) {
-        if (const auto* color = std::get_if<Color>(&background->value)) {
+        if (const auto* color = std::get_if<Color>(&background->value))
             renderer.drawRect(computedBounds_, *color);
+    }
+}
+
+void Widget::render(Renderer& renderer, Font* font) {
+    // Preserve existing custom widgets overriding render(Renderer&).
+    render(renderer);
+    const Property* textProperty = property("text");
+    if (font != nullptr && textProperty != nullptr) {
+        if (const auto* text = std::get_if<std::string>(&textProperty->value); text && !text->empty()) {
+            Color textColor(0.92f, 0.94f, 0.98f, 1.0f);
+            if (const Property* color = property("color")) {
+                if (const auto* value = std::get_if<Color>(&color->value)) textColor = *value;
+            }
+            if (const Property* color = property("textColor")) {
+                if (const auto* value = std::get_if<Color>(&color->value)) textColor = *value;
+            }
+            float scale = 16.0f / font->pixelHeight();
+            if (const Property* size = property("fontSize")) {
+                if (const auto* value = std::get_if<double>(&size->value))
+                    scale = static_cast<float>(*value) / font->pixelHeight();
+            }
+            const float textHeight = font->lineHeight() * scale;
+            const float horizontalPadding = 10.0f;
+            float textX = computedBounds_.x + horizontalPadding;
+            const float measuredWidth = font->measureText(*text, scale);
+            std::string alignment = type_ == "Button" ? "center" : "left";
+            if (const Property* align = property("textAlign")) {
+                if (const auto* value = std::get_if<std::string>(&align->value)) alignment = *value;
+            }
+            if (alignment == "center")
+                textX = computedBounds_.x + std::max(0.0f, (computedBounds_.width - measuredWidth) * 0.5f);
+            else if (alignment == "right")
+                textX = computedBounds_.x + std::max(0.0f, computedBounds_.width - measuredWidth - horizontalPadding);
+
+            float textY = computedBounds_.y + 6.0f;
+            if (type_ == "Button")
+                textY = computedBounds_.y + std::max(0.0f, (computedBounds_.height - textHeight) * 0.5f);
+            renderer.pushScissor(computedBounds_);
+            font->drawText(renderer, *text, textX, textY, textColor, scale,
+                           std::max(0.0f, computedBounds_.width - horizontalPadding * 2.0f));
+            renderer.popScissor();
         }
     }
 }
@@ -172,7 +212,7 @@ void Widget::assignPath(const std::string& parentId) {
     for (const auto& child : children_) child->assignPath(id_);
 }
 
-void renderWidgetTree(Widget& root, Renderer& renderer) {
+void renderWidgetTree(Widget& root, Renderer& renderer, Font* font) {
     LayoutEngine::calculate(root);
     std::vector<Widget*> ordered;
     collectWidgets(root, ordered);
@@ -181,7 +221,7 @@ void renderWidgetTree(Widget& root, Renderer& renderer) {
         return lhs->zIndex() < rhs->zIndex();
     });
     for (Widget* widget : ordered) {
-        widget->render(renderer);
+        widget->render(renderer, font);
         widget->clearPaintDirty();
     }
 }

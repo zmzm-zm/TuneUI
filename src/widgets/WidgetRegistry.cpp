@@ -48,12 +48,15 @@ void registerBuiltinWidgets(WidgetRegistry& registry) {
     add("Label", {
         {"text", DescriptorValueType::String, std::string{}, true, true, false, true},
         {"fontSize", DescriptorValueType::Number, 16.0, true, true, true, true},
-        {"color", DescriptorValueType::Color, Color(1.0f), true, true, false, true}
+        {"color", DescriptorValueType::Color, Color(1.0f), true, true, false, true},
+        {"textAlign", DescriptorValueType::String, std::string("left"), true, true, false, true}
     });
     add("Button", {
         {"text", DescriptorValueType::String, std::string{}, true, true, false, true},
         {"enabled", DescriptorValueType::Boolean, true, true, false, false, true},
-        {"background", DescriptorValueType::Color, Color(0.18f, 0.36f, 0.68f, 1.0f), true, true, false, true}
+        {"background", DescriptorValueType::Color, Color(0.18f, 0.36f, 0.68f, 1.0f), true, true, false, true},
+        {"textColor", DescriptorValueType::Color, Color(1.0f), true, true, false, true},
+        {"fontSize", DescriptorValueType::Number, 16.0, true, true, true, true}
     });
 }
 

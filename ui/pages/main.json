@@ -1,23 +1,41 @@
 {
   "id": "main",
-  "background": [0.055, 0.065, 0.085, 1.0],
+  "background": [
+    0.055,
+    0.065,
+    0.085,
+    1.0
+  ],
   "layers": [
     {
       "id": "background",
       "zIndex": 0,
       "clip": false,
-      "layout": { "mode": "absolute" },
+      "layout": {
+        "mode": "absolute"
+      },
       "children": [
         {
           "id": "main-panel",
           "type": "Panel",
           "layout": {
             "mode": "absolute",
-            "position": [72, 64],
-            "size": [1136, 592]
+            "position": [
+              72,
+              64
+            ],
+            "size": [
+              1136,
+              592
+            ]
           },
           "properties": {
-            "background": [0.105, 0.125, 0.16, 1.0]
+            "background": [
+              0.105,
+              0.125,
+              0.16,
+              1.0
+            ]
           },
           "children": [
             {
@@ -25,11 +43,74 @@
               "type": "Panel",
               "layout": {
                 "mode": "absolute",
-                "position": [28, 28],
-                "size": [1080, 112]
+                "position": [
+                  28,
+                  28
+                ],
+                "size": [
+                  1080,
+                  112
+                ]
               },
               "properties": {
-                "background": [0.14, 0.18, 0.24, 1.0]
+                "background": [
+                  0.14,
+                  0.18,
+                  0.24,
+                  1.0
+                ]
+              },
+              "children": []
+            },
+            {
+              "id": "page-title",
+              "type": "Label",
+              "layout": {
+                "mode": "absolute",
+                "position": [
+                  24,
+                  18
+                ],
+                "size": [
+                  500,
+                  34
+                ]
+              },
+              "properties": {
+                "text": "TuneUI / UI Runtime",
+                "fontSize": 25,
+                "color": [
+                  0.9,
+                  0.93,
+                  0.98,
+                  1.0
+                ]
+              },
+              "children": []
+            },
+            {
+              "id": "page-subtitle",
+              "type": "Label",
+              "layout": {
+                "mode": "absolute",
+                "position": [
+                  26,
+                  62
+                ],
+                "size": [
+                  900,
+                  24
+                ]
+              },
+              "properties": {
+                "text": "JSON document  >  Runtime tree  >  OpenGL renderer",
+                "fontSize": 14,
+                "color": [
+                  0.68,
+                  0.74,
+                  0.84,
+                  1
+                ]
               },
               "children": []
             },
@@ -38,11 +119,74 @@
               "type": "Panel",
               "layout": {
                 "mode": "absolute",
-                "position": [28, 164],
-                "size": [520, 360]
+                "position": [
+                  28,
+                  164
+                ],
+                "size": [
+                  520,
+                  360
+                ]
               },
               "properties": {
-                "background": [0.13, 0.16, 0.205, 1.0]
+                "background": [
+                  0.13,
+                  0.16,
+                  0.205,
+                  1.0
+                ]
+              },
+              "children": []
+            },
+            {
+              "id": "left-title",
+              "type": "Label",
+              "layout": {
+                "mode": "absolute",
+                "position": [
+                  18,
+                  184
+                ],
+                "size": [
+                  300,
+                  30
+                ]
+              },
+              "properties": {
+                "text": "Widget hierarchy",
+                "fontSize": 20,
+                "color": [
+                  0.9,
+                  0.93,
+                  0.98,
+                  1.0
+                ]
+              },
+              "children": []
+            },
+            {
+              "id": "left-description",
+              "type": "Label",
+              "layout": {
+                "mode": "absolute",
+                "position": [
+                  18,
+                  226
+                ],
+                "size": [
+                  470,
+                  72
+                ]
+              },
+              "properties": {
+                "text": "Panels, labels and buttons are created from JSON.\nThe runtime tree is independent from the document model.",
+                "fontSize": 15,
+                "color": [
+                  0.72,
+                  0.77,
+                  0.86,
+                  1
+                ]
               },
               "children": []
             },
@@ -51,11 +195,100 @@
               "type": "Panel",
               "layout": {
                 "mode": "absolute",
-                "position": [568, 164],
-                "size": [512, 360]
+                "position": [
+                  568,
+                  164
+                ],
+                "size": [
+                  512,
+                  360
+                ]
               },
               "properties": {
-                "background": [0.13, 0.16, 0.205, 1.0]
+                "background": [
+                  0.13,
+                  0.16,
+                  0.205,
+                  1.0
+                ]
+              },
+              "children": []
+            },
+            {
+              "id": "right-title",
+              "type": "Label",
+              "layout": {
+                "mode": "absolute",
+                "position": [
+                  586,
+                  184
+                ],
+                "size": [
+                  300,
+                  30
+                ]
+              },
+              "properties": {
+                "text": "Rendering status",
+                "fontSize": 20,
+                "color": [
+                  0.9,
+                  0.93,
+                  0.98,
+                  1.0
+                ]
+              },
+              "children": []
+            },
+            {
+              "id": "right-description",
+              "type": "Label",
+              "layout": {
+                "mode": "absolute",
+                "position": [
+                  586,
+                  226
+                ],
+                "size": [
+                  450,
+                  100
+                ]
+              },
+              "properties": {
+                "text": "Bitmap font atlas\nASCII glyphs  |  24 px base size\nText color and size are widget properties.",
+                "fontSize": 15,
+                "color": [
+                  0.72,
+                  0.77,
+                  0.86,
+                  1
+                ]
+              },
+              "children": []
+            },
+            {
+              "id": "footer-note",
+              "type": "Label",
+              "layout": {
+                "mode": "absolute",
+                "position": [
+                  586,
+                  470
+                ],
+                "size": [
+                  450,
+                  24
+                ]
+              },
+              "properties": {
+                "text": "Phase 4: Font atlas + Label/Button text rendering",
+                "fontSize": 13,
+                "color": [
+                  0.55,
+                  0.65,
+                  0.78,
+                  1
+                ]
               },
               "children": []
             },
@@ -64,13 +297,24 @@
               "type": "Button",
               "layout": {
                 "mode": "absolute",
-                "position": [28, 540],
-                "size": [220, 36]
+                "position": [
+                  28,
+                  540
+                ],
+                "size": [
+                  220,
+                  36
+                ]
               },
               "properties": {
                 "text": "Continue",
                 "enabled": true,
-                "background": [0.22, 0.43, 0.78, 1.0]
+                "background": [
+                  0.22,
+                  0.43,
+                  0.78,
+                  1.0
+                ]
               },
               "children": []
             },
@@ -79,13 +323,24 @@
               "type": "Button",
               "layout": {
                 "mode": "absolute",
-                "position": [264, 540],
-                "size": [160, 36]
+                "position": [
+                  264,
+                  540
+                ],
+                "size": [
+                  160,
+                  36
+                ]
               },
               "properties": {
                 "text": "Cancel",
                 "enabled": true,
-                "background": [0.23, 0.27, 0.34, 1.0]
+                "background": [
+                  0.23,
+                  0.27,
+                  0.34,
+                  1.0
+                ]
               },
               "children": []
             }

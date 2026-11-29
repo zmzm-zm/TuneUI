@@ -14,9 +14,8 @@ cmake --build build --target tuneui_demo
 
 The demo loads `ui/project.json`, resolves `ui/pages/main.json`, creates a runtime
 widget tree through `WidgetRegistry` and `WidgetFactory`, then renders it with
-`renderWidgetTree` and the OpenGL renderer. The sample currently demonstrates
-solid-color Panel and Button rectangles. Label text, font rendering, and button
-interaction are not implemented by this rendering stage yet.
+`renderWidgetTree` and the OpenGL renderer. The sample demonstrates solid-color Panel and Button backgrounds, plus text in
+Label and Button widgets using a loaded TrueType font.
 
 To run a finite display smoke test:
 
@@ -28,4 +27,18 @@ To load another project:
 
 ```powershell
 .\build\examples\tuneui_demo.exe --project path/to/project.json
+```
+
+
+## Text rendering
+
+The demo also loads a TrueType font and renders `Label` and `Button` text. On
+Windows the default font path is `C:/Windows/Fonts/segoeui.ttf`; override it with
+`--font <path>` when using another font or platform. The first implementation
+bakes printable ASCII into a 512x512 bitmap atlas. UTF-8 shaping, CJK glyph ranges, font fallback and advanced paragraph layout
+are not implemented yet. Basic width-based line wrapping and left/center/right
+horizontal alignment are supported.
+
+```powershell
+.\build\examples\tuneui_demo.exe --font C:\Windows\Fonts\arial.ttf
 ```

@@ -86,6 +86,7 @@ add_library(TuneUI STATIC
     # Rendering
     src/render/Shader.cpp
     src/render/Texture.cpp
+    src/render/Font.cpp
     src/render/Renderer.cpp
     src/render/Page.cpp
 

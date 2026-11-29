@@ -1,6 +1,7 @@
 #include <tuneui/document/Document.h>
 #include <tuneui/platform/Window.h>
 #include <tuneui/render/Renderer.h>
+#include <tuneui/render/Font.h>
 #include <tuneui/ui/Widget.h>
 #include <tuneui/widgets/WidgetFactory.h>
 
@@ -14,6 +15,7 @@ namespace {
 struct Options {
     std::filesystem::path project = std::filesystem::path(TUNEUI_SOURCE_DIR) / "ui/project.json";
     int maxFrames = -1;
+    std::filesystem::path font = "C:/Windows/Fonts/segoeui.ttf";
 };
 
 bool parseOptions(int argc, char** argv, Options& options) {
@@ -21,6 +23,8 @@ bool parseOptions(int argc, char** argv, Options& options) {
         const std::string arg = argv[i];
         if (arg == "--project" && i + 1 < argc) {
             options.project = argv[++i];
+        } else if (arg == "--font" && i + 1 < argc) {
+            options.font = argv[++i];
         } else if (arg == "--frames" && i + 1 < argc) {
             try {
                 options.maxFrames = std::stoi(argv[++i]);
@@ -35,6 +39,7 @@ bool parseOptions(int argc, char** argv, Options& options) {
         } else if (arg == "--help" || arg == "-h") {
             std::cout << "TuneUI demo\n"
                       << "  --project <path>  Project manifest (default: ui/project.json)\n"
+                      << "  --font <path>     TrueType font file (default: Windows Segoe UI)\n"
                       << "  --frames <count>  Exit after N frames (for smoke tests)\n";
             std::exit(EXIT_SUCCESS);
         } else {
@@ -113,6 +118,14 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
+    // Font atlases are GL textures, so the manager is declared after Renderer
+    // and is destroyed before the window/context.
+    tuneui::FontManager fonts;
+    if (!fonts.load("default", options.font.string(), 24.0f)) {
+        std::cerr << "Warning: could not load font '" << options.font
+                  << "'; rendering widget backgrounds without text.\n";
+    }
+
     std::cout << "Loaded project: " << document.data().name << '\n'
               << "Page: " << pageId << " | Runtime nodes: " << runtime.nodes.size() << '\n';
 
@@ -125,7 +138,7 @@ int main(int argc, char** argv) {
         if (renderer.beginFrame(window.framebufferWidth(), window.framebufferHeight(),
                                 window.contentScale())) {
             renderer.clear(readBackground(*page));
-            tuneui::renderWidgetTree(*runtime.root, renderer);
+            tuneui::renderWidgetTree(*runtime.root, renderer, fonts.find("default"));
             renderer.endFrame();
             window.swapBuffers();
             ++renderedFrames;

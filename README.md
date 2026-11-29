@@ -47,3 +47,17 @@ For a finite display smoke test:
 
 See [examples/README.md](examples/README.md) for command-line options and
 [docs/JSON_FORMAT.md](docs/JSON_FORMAT.md) for the document format.
+
+
+## Phase 4: text rendering
+
+TuneUI now includes `Font` and `FontManager` (`<tuneui/render/Font.h>`). A font
+loads a TrueType file into a 512×512 bitmap atlas using stb_truetype. The initial
+implementation supports printable ASCII, newline/tab handling, width-based
+line wrapping, text measurement, and cached fonts by ID. Built-in `Label` and
+`Button` widgets render their `text` property when a font is passed to
+`renderWidgetTree`. `Label` supports `fontSize`, `color`, and `textAlign`
+(`left`, `center`, `right`); `Button` supports `fontSize` and `textColor`.
+
+UTF-8 shaping, CJK glyph ranges, font fallback, and advanced paragraph layout
+are not part of this phase.

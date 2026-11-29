@@ -12,6 +12,7 @@
 namespace tuneui {
 
 class Renderer;
+class Font;
 
 /** Base node for TuneUI's retained widget tree. */
 class Widget {
@@ -88,6 +89,8 @@ public:
 
     /** Draws this node; containers normally leave drawing to subclasses. */
     virtual void render(Renderer& renderer);
+    /** Text-aware render pass; preserves compatibility with render(Renderer&) overrides. */
+    virtual void render(Renderer& renderer, Font* font);
 
 protected:
     /** Called when a property changes; subclasses may update derived state. */
@@ -114,6 +117,6 @@ private:
 };
 
 /** Renders a visible widget tree in floor, z-index, then stable tree order. */
-void renderWidgetTree(Widget& root, Renderer& renderer);
+void renderWidgetTree(Widget& root, Renderer& renderer, Font* font = nullptr);
 
 } // namespace tuneui

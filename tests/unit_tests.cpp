@@ -450,6 +450,12 @@ TEST(WidgetRegistry, RegistersAndFindsWidgetDescriptors) {
     EXPECT_EQ(registry.find("Panel")->findProperty("background")->type,
               tuneui::DescriptorValueType::Color);
     ASSERT_NE(registry.find("Button")->findProperty("background"), nullptr);
+    ASSERT_NE(registry.find("Label")->findProperty("fontSize"), nullptr);
+    EXPECT_EQ(registry.find("Label")->findProperty("fontSize")->type,
+              tuneui::DescriptorValueType::Number);
+    ASSERT_NE(registry.find("Button")->findProperty("textColor"), nullptr);
+    EXPECT_EQ(registry.find("Button")->findProperty("textColor")->type,
+              tuneui::DescriptorValueType::Color);
     EXPECT_EQ(registry.find("Missing"), nullptr);
 }
 
@@ -514,6 +520,8 @@ TEST(WidgetFactory, CreatesRuntimeTreeAndAppliesProperties) {
     ASSERT_NE(heading->property("text"), nullptr);
     EXPECT_EQ(std::get<std::string>(heading->property("text")->value), "Hello");
     EXPECT_NE(heading->property("fontSize"), nullptr); // descriptor default
+    ASSERT_NE(heading->property("textAlign"), nullptr);
+    EXPECT_EQ(std::get<std::string>(heading->property("textAlign")->value), "left");
     EXPECT_EQ(heading->parent()->type(), "Layer");
     EXPECT_FLOAT_EQ(tree.root->layoutStyle().bounds.width, 1280.0f);
     EXPECT_FLOAT_EQ(tree.root->layoutStyle().bounds.height, 720.0f);
