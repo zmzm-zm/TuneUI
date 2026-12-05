@@ -14,7 +14,7 @@
 namespace {
 
 struct Options {
-    std::filesystem::path project = std::filesystem::path(TUNEUI_SOURCE_DIR) / "ui/project.json";
+    std::filesystem::path project = std::filesystem::path(TUNEUI_SOURCE_DIR) / "examples/demo/ui/project.json";
     int maxFrames = -1;
     std::filesystem::path font = "C:/Windows/Fonts/segoeui.ttf";
 };
@@ -39,7 +39,7 @@ bool parseOptions(int argc, char** argv, Options& options) {
             }
         } else if (arg == "--help" || arg == "-h") {
             std::cout << "TuneUI demo\n"
-                      << "  --project <path>  Project manifest (default: ui/project.json)\n"
+                      << "  --project <path>  Project manifest (default: examples/demo/ui/project.json)\n"
                       << "  --font <path>     TrueType font file (default: Windows Segoe UI)\n"
                       << "  --frames <count>  Exit after N frames (for smoke tests)\n";
             std::exit(EXIT_SUCCESS);

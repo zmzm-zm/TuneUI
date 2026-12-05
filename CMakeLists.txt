@@ -259,10 +259,12 @@ endif()
 
 # Install the JSON format schemas for editors and external tooling.
 install(
-    DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/ui/schemas/"
+    DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/schemas/"
     DESTINATION "${CMAKE_INSTALL_DATADIR}/TuneUI/schemas"
 )
 install(
-    FILES "${CMAKE_CURRENT_SOURCE_DIR}/docs/JSON_FORMAT.md"
+    FILES
+        "${CMAKE_CURRENT_SOURCE_DIR}/docs/guide.md"
+        "${CMAKE_CURRENT_SOURCE_DIR}/docs/api.md"
     DESTINATION "${CMAKE_INSTALL_DOCDIR}"
 )

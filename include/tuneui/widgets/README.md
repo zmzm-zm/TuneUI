@@ -1,7 +1,5 @@
-# Built-in widgets (Phase 2.3)
+# Widgets 模块
 
-This directory is intentionally reserved for the built-in controls listed in `../../../TODO.md`.
+控件注册、工厂创建和内置控件行为的文档统一维护在 [`docs/WIDGET_REGISTRY.md`](../../../docs/WIDGET_REGISTRY.md)。
 
-Implement each control as a separate public header/source pair. Derive controls from
-`tuneui::Widget`, keep rendering in `render(Renderer&)`, and use the base property and
-layout invalidation APIs. No control implementation is included in this phase.
+请勿在此文件中单独维护另一份控件状态或历史阶段说明，以免与主文档产生冲突。

@@ -1,15 +1,50 @@
-# TuneUI API 参考
+# TuneUI API Reference
 
-面向使用 TuneUI 的应用开发者。本文件是公开接口与语义的**唯一来源**；当前覆盖第 1 阶段平台与渲染 API，以及第 2 阶段基础层：保留模式组件树、属性元数据、基础布局与脏标记。2.3 核心控件尚未包含在本 API 中。
+本文件包含公开接口索引和详细 API 说明。公共头文件位于 `include/tuneui/`，统一使用 `tuneui` 命名空间。
 
-- 头文件目录：`include/tuneui/`
-- 命名空间：`tuneui`
-- 编程标准：C++20，Windows + OpenGL 3.3 Core
-- 构建、运行、依赖与已知约束：[README](../README.md)
-- 命名与代码风格：[STYLE.md](STYLE.md)（贡献者）
-- 后续阶段计划：[TODO.md](../TODO.md)；历史实现记录：[PROGRESS.md](../PROGRESS.md)（按日期归档，不作现状依据）
+## 模块索引
+
+| 模块 | 主要头文件 | 用途 |
+| --- | --- | --- |
+| 平台 | `platform/Window.h`、`platform/InputState.h` | GLFW 窗口与每帧输入采集 |
+| 绘制 | `render/Renderer.h`、`render/Shader.h`、`render/Texture.h` | OpenGL 绘制、着色器和纹理 |
+| 字体 | `render/Font.h` | TrueType 字体加载、字形图集、文字绘制 |
+| Widget | `ui/Widget.h`、`ui/Property.h` | 控件树、属性、绘制状态 |
+| 布局 | `ui/Layout.h` | Absolute / Horizontal / Vertical 布局 |
+| 输入分发 | `ui/InputDispatcher.h` | 指针命中测试和 Button 交互 |
+| 文档模型 | `document/Document.h` | JSON 文档加载、修改、保存和 ChangeSet |
+| 控件注册 | `widgets/WidgetRegistry.h`、`widgets/WidgetFactory.h` | 控件类型注册和 RuntimeTree 创建 |
+| 旧式 Page/Floor | `render/Page.h` | 早期绘制接口，非当前 JSON UI 主流程 |
+
+常用头文件：
+
+```cpp
+#include <tuneui/document/Document.h>
+#include <tuneui/platform/Window.h>
+#include <tuneui/platform/InputState.h>
+#include <tuneui/render/Font.h>
+#include <tuneui/render/Renderer.h>
+#include <tuneui/ui/InputDispatcher.h>
+#include <tuneui/widgets/WidgetFactory.h>
+```
+
+详细架构、JSON 格式、控件和交互说明见 [开发指南](guide.md)。未实现的功能以根目录 [`todo.md`](../todo.md) 为准。
 
 ---
+
+## TuneUI 详细 API 参考
+
+本文按模块说明公开 C++ API。
+
+- 公共头文件：`include/tuneui/`
+- 命名空间：`tuneui`
+- 语言标准：C++20；当前构建目标为 Windows + MinGW-w64 GCC + OpenGL 3.3 Core
+- 项目构建与 Demo：[README](../README.md)
+- 当前数据流：[guide.md#architecture](guide.md#architecture)
+- JSON 项目格式：[guide.md#json-format](guide.md#json-format)
+- 控件注册：[guide.md#widget-registry](guide.md#widget-registry)
+- 输入交互：[guide.md#pointer-input](guide.md#pointer-input)
+- 当前路线图：[../todo.md](../todo.md)
 
 ## 目录
 
@@ -25,6 +60,10 @@
 10. [Property / 属性系统](#10-property--属性系统)
 11. [Layout / 布局](#11-layout--布局)
 12. [常见问题与坑](#12-常见问题与坑)
+13. [Font / FontManager](#13-font--fontmanager)
+14. [UIDocument](#14-uidocument)
+15. [WidgetRegistry / WidgetFactory](#15-widgetregistry--widgetfactory)
+16. [InputDispatcher](#16-inputdispatcher)
 
 ---
 
@@ -84,6 +123,11 @@ TuneUI 是静态库。其导出目标包含最终链接所需的 GLFW 依赖，�
 #include <tuneui/render/Texture.h>
 #include <tuneui/render/Page.h>
 #include <tuneui/render/Math.h>
+#include <tuneui/render/Font.h>
+#include <tuneui/document/Document.h>
+#include <tuneui/ui/InputDispatcher.h>
+#include <tuneui/widgets/WidgetRegistry.h>
+#include <tuneui/widgets/WidgetFactory.h>
 ```
 
 #### 依赖与可见性
@@ -433,7 +477,7 @@ window.swapBuffers();
 - scissor 关闭
 - 绑定内置着色器和 VAO
 
-如果你在帧中间直接写裸 GL 并改动了这些状态，需要自己恢复；库暂不提供状态保存/恢复（见 TODO 1.3 / 6.2）。
+如果你在帧中间直接写裸 GL 并改动了这些状态，需要自己恢复；库暂不提供状态保存/恢复；应用若在同一帧直接修改这些状态，应自行恢复所需状态。
 
 ### 4.5 裁剪
 
@@ -564,6 +608,8 @@ enum class TextureWrap { ClampToEdge, Repeat, MirroredRepeat };
 
 ## 7. Page / Floor
 
+`Page` / `Floor` 是仍保留的低层绘制命令接口，与 JSON → UIDocument → RuntimeTree 控件流程并行存在。新建 JSON 驱动 UI 优先使用 Widget 树；需要直接提交矩形/纹理绘制命令时再使用本接口。
+
 `#include <tuneui/render/Page.h>`
 
 - **Page**：一屏场景，负责背景、图层排序和绘制。
@@ -664,7 +710,7 @@ window.swapBuffers();
 - `Floor` 是配置对象：`addFloor(floor)` 按值接收，左值会被**复制**、临时对象会被移动；移交后原对象与页面内对象互不影响。`addFloor` 不返回引用；需要后续修改时用 `findFloor(name)`。
 - 修改 floor 的配置或命令后，下一帧自动生效；不需要重建 Page。
 - 纹理命令保存 `std::shared_ptr<const Texture>`。floor 持有引用即可保证对象存活，重放时解析当前 `id()`；调用方仍必须保证 GL 上下文先于 Page/Floor 销毁。
-- 目前单个 Floor 只有一个裁剪矩形；**渲染器已支持 scissor 栈**，但“floor 内嵌套子层”的组件树要到第 2/3 阶段。ScrollView 可以用「父 clip push + 自身 clip push」实现。
+- 单个 Floor 仍只有一个裁剪矩形；Renderer 提供 scissor 栈，但 JSON layer 的 `clip` 尚未完整接入运行时树。ScrollView 等嵌套容器裁剪仍需在 Widget/布局系统中实现。
 - 目前只支持**轴对齐四边形**：没有旋转、缩放、透明度组、混合模式、裸 GL 回调。
 - 还没有稳定 ID 和 JSON 序列化；`level` 与添加顺序是跨运行不稳定的排序依据。序列化只能写资源名/路径，不能写 `shared_ptr` 或 GL ID。
 
@@ -682,7 +728,7 @@ struct QuadCommand {
 };
 ```
 
-每个命令对应未来 JSON 里的一条对象；`Floor::commands()` 可以只读遍历。
+`Floor::commands()` 可只读遍历待提交的绘制命令；该低层队列与 JSON 控件文档模型相互独立。
 
 ---
 
@@ -721,7 +767,7 @@ bool rectsEqual(const Rect& a, const Rect& b);
 
 `#include <tuneui/ui/Widget.h>`
 
-`Widget` 是 TuneUI 第 2 阶段保留模式 UI 的基础节点。它负责节点身份、父子关系、布局约束、可见性、绘制排序、属性容器和脏标记；它本身不是具体控件。默认 `render(Renderer&)` 不绘制任何内容，具体控件应继承 `Widget` 并重写 `render()`。
+`Widget` 是保留模式 UI 的基础节点。它负责节点身份、父子关系、布局约束、可见性、启用状态、绘制排序、属性容器和脏标记。基类 `render(Renderer&)` 会绘制颜色类型的背景属性；自定义控件可继承 `Widget` 并重写绘制。
 
 ### 9.1 最小用法
 
@@ -737,7 +783,7 @@ root.setBounds({0, 0, 800, 600});
 root.layoutStyle().mode = LayoutMode::Vertical;
 root.layoutStyle().spacing = 8.0f;
 
-// 具体控件稍后由应用或控件模块派生实现。
+// 应用也可以从 Widget 派生自定义控件，并通过 WidgetRegistry 注册。
 auto child = std::make_unique<Widget>("Placeholder", "inspector");
 child->setBounds({0, 0, 800, 120});
 child->setProperty("enabled", true, true, false);
@@ -783,6 +829,10 @@ ID 由根节点到当前节点的 key 路径组成，例如 `root/toolbar/save`�
 | `layoutStyle()` | 非 const 版本返回可修改布局约束；访问时会标记布局脏。const 版本只读。直接编辑字段后，建议显式调用 `markLayoutDirty()`。 |
 | `setBounds(const Rect&)` | 设置请求矩形；发生变化时使布局失效。 |
 | `setVisible(bool)` / `isVisible()` | 设置或查询可见性。不可见节点及其整棵子树不会参与组件树绘制。 |
+| `setEnabled(bool)` / `isEnabled()` | 设置或查询启用状态；当前主要影响 Button 命中测试和状态绘制。 |
+| `isHovered()` / `isPressed()` | 查询当前鼠标悬停/按下状态，由 `InputDispatcher` 更新。 |
+| `setOnClick(std::function<void()>)` | 绑定运行时点击回调；回调不序列化到 JSON。 |
+| `invokeClick()` | 对启用节点调用已绑定回调；正常应用应由 `InputDispatcher` 驱动。 |
 | `setFloor(int)` / `floor()` | 设置或查询粗粒度绘制层级。数值越大越靠上。 |
 | `setZIndex(int)` / `zIndex()` | 设置或查询同一 floor 内的排序值。数值越大越靠上。 |
 
@@ -870,7 +920,7 @@ struct Property {
 | `properties() const` | 返回按插入顺序排列的只读属性列表。 |
 | `Property::type() const` | 根据 variant 当前持有的类型返回 `PropertyType`。 |
 
-`serializable` 只是“是否应被序列化”的元数据标记；本阶段没有序列化器。`affectsLayout=true` 时，设置该属性会触发布局脏标记；否则由属性变更回调负责更新控件状态。
+`serializable` 只是“是否应被序列化”的元数据标记；当前 Runtime Property 尚无独立序列化器，JSON 文档通过 NodeData 保存原始属性对象。`affectsLayout=true` 时，设置该属性会触发布局脏标记；否则由属性变更回调负责更新控件状态。
 
 当前 `setProperty()` 不比较新旧值是否相同，重复设置相同值仍会走属性变更流程。属性列表按插入顺序保存；替换已有属性不会改变其位置。
 
@@ -1020,18 +1070,5 @@ tuneui::LayoutEngine::calculate(root);
 
 ## 相关文档
 
-- [README](../README.md)：项目定位、构建与运行、依赖、已知约束
-- [STYLE.md](STYLE.md)：命名与代码风格（贡献者）
-- [PROGRESS.md](../PROGRESS.md)：历史实施记录与当时的验证结果（快照，不作现状依据）
-- [TODO.md](../TODO.md)：任务清单、优先级与里程碑
-
-
-## Font / FontManager (Phase 4)
-
-`<tuneui/render/Font.h>` provides a TrueType bitmap-atlas font and a small
-`FontManager` cache keyed by application-defined IDs. Load fonts only while a
-valid OpenGL context exists, and destroy the manager before its Window. The
-initial atlas supports printable ASCII (32–127); UTF-8 shaping and CJK glyph
-coverage are future work. `Font::drawText` uses a top-left logical-pixel origin,
-and `measureText` measures a single line. `renderWidgetTree(root, renderer,
-font)` optionally supplies the font used by built-in Label and Button widgets.
+- [开发指南](guide.md)：架构、JSON、控件、交互和代码约定。
+- [TODO](../todo.md)：当前开发状态和后续计划。
