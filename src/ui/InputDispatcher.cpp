@@ -7,42 +7,43 @@
 
 namespace tuneui {
 namespace {
-
-bool contains(const Rect& rect, double x, double y) {
-    const Rect normalized = normalizeRect(rect);
-    return x >= normalized.x && y >= normalized.y &&
-           x <= static_cast<double>(normalized.x + normalized.width) &&
-           y <= static_cast<double>(normalized.y + normalized.height);
-}
-
-void collect(Widget& widget, std::vector<Widget*>& output) {
-    if (!widget.isVisible()) return;
-    output.push_back(&widget);
-    for (const auto& child : widget.children()) collect(*child, output);
-}
-
-Widget* hitTest(Widget& root, double x, double y) {
-    std::vector<Widget*> ordered;
-    collect(root, ordered);
-    std::stable_sort(ordered.begin(), ordered.end(), [](const Widget* a, const Widget* b) {
-        if (a->floor() != b->floor()) return a->floor() < b->floor();
-        return a->zIndex() < b->zIndex();
-    });
-    for (auto it = ordered.rbegin(); it != ordered.rend(); ++it) {
-        Widget* widget = *it;
-        if (widget->type() != "Button" || !widget->isEnabled()) continue;
-        if (const Property* enabled = widget->property("enabled")) {
-            if (const auto* value = std::get_if<bool>(&enabled->value); value && !*value) continue;
-        }
-        if (contains(widget->bounds(), x, y)) return widget;
+    bool contains(const Rect& rect, double x, double y) {
+        const Rect normalized = normalizeRect(rect);
+        return x >= normalized.x && y >= normalized.y &&
+                x <= static_cast<double>(normalized.x + normalized.width) &&
+                y <= static_cast<double>(normalized.y + normalized.height);
     }
-    return nullptr;
-}
 
-Widget* find(Widget& root, const std::string& id) {
-    return id.empty() ? nullptr : root.findById(id);
-}
+    void collect(Widget& widget, std::vector<Widget*>& output) {
+        if (!widget.isVisible()) return;
+        output.push_back(&widget);
+        for (const auto& child : widget.children()) collect(*child, output);
+    }
 
+    Widget* hitTest(Widget& root, double x, double y) {
+        std::vector<Widget*> ordered;
+        collect(root, ordered);
+        std::stable_sort(
+            ordered.begin(),
+            ordered.end(),
+            [](const Widget* a, const Widget* b) {
+                if (a->floor() != b->floor()) return a->floor() < b->floor();
+                return a->zIndex() < b->zIndex();
+            });
+        for (auto it = ordered.rbegin(); it != ordered.rend(); ++it) {
+            Widget* widget = *it;
+            if (widget->type() != "Button" || !widget->isEnabled()) continue;
+            if (const Property* enabled = widget->property("enabled")) {
+                if (const auto* value = std::get_if<bool>(&enabled->value); value && !*value) continue;
+            }
+            if (contains(widget->bounds(), x, y)) return widget;
+        }
+        return nullptr;
+    }
+
+    Widget* find(Widget& root, const std::string& id) {
+        return id.empty()? nullptr: root.findById(id);
+    }
 } // namespace
 
 void InputDispatcher::update(Widget& root, const InputState& input) {
@@ -51,8 +52,8 @@ void InputDispatcher::update(Widget& root, const InputState& input) {
         return;
     }
     LayoutEngine::calculate(root);
-    Widget* hovered = input.cursorInside() ? hitTest(root, input.mouseX(), input.mouseY()) : nullptr;
-    const std::string nextHovered = hovered ? hovered->id() : std::string{};
+    Widget* hovered = input.cursorInside()? hitTest(root, input.mouseX(), input.mouseY()): nullptr;
+    const std::string nextHovered = hovered? hovered->id(): std::string {};
 
     if (hoveredId_ != nextHovered) {
         if (Widget* previous = find(root, hoveredId_)) {
@@ -81,7 +82,7 @@ void InputDispatcher::update(Widget& root, const InputState& input) {
     if (input.mouseReleased(MouseButton::Left)) {
         Widget* captured = find(root, capturedId_);
         const bool activate = captured != nullptr && hovered != nullptr &&
-                              captured == hovered && captured->isEnabled();
+                captured == hovered && captured->isEnabled();
         if (captured) {
             captured->pressed_ = false;
             captured->markPaintDirty();
@@ -89,7 +90,6 @@ void InputDispatcher::update(Widget& root, const InputState& input) {
         capturedId_.clear();
         if (activate) captured->invokeClick();
     }
-
 }
 
 void InputDispatcher::reset(Widget& root) {
@@ -104,5 +104,4 @@ void InputDispatcher::reset(Widget& root) {
     hoveredId_.clear();
     capturedId_.clear();
 }
-
 } // namespace tuneui

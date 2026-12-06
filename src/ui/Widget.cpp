@@ -10,34 +10,32 @@
 
 namespace tuneui {
 namespace {
-
-std::string escapePathSegment(const std::string& value) {
-    std::string result;
-    result.reserve(value.size());
-    for (const char ch : value) {
-        if (ch == '%' || ch == '/') {
-            constexpr char Hex[] = "0123456789ABCDEF";
-            const auto byte = static_cast<unsigned char>(ch);
-            result.push_back('%');
-            result.push_back(Hex[(byte >> 4) & 0x0F]);
-            result.push_back(Hex[byte & 0x0F]);
-        } else {
-            result.push_back(ch);
+    std::string escapePathSegment(const std::string& value) {
+        std::string result;
+        result.reserve(value.size());
+        for (const char ch : value) {
+            if (ch == '%' || ch == '/') {
+                constexpr char Hex[] = "0123456789ABCDEF";
+                const auto byte = static_cast<unsigned char>(ch);
+                result.push_back('%');
+                result.push_back(Hex[(byte >> 4) & 0x0F]);
+                result.push_back(Hex[byte & 0x0F]);
+            } else {
+                result.push_back(ch);
+            }
         }
+        return result;
     }
-    return result;
-}
 
-void collectWidgets(Widget& widget, std::vector<Widget*>& output) {
-    if (!widget.isVisible()) return;
-    output.push_back(&widget);
-    for (const auto& child : widget.children()) collectWidgets(*child, output);
-}
-
+    void collectWidgets(Widget& widget, std::vector<Widget*>& output) {
+        if (!widget.isVisible()) return;
+        output.push_back(&widget);
+        for (const auto& child : widget.children()) collectWidgets(*child, output);
+    }
 } // namespace
 
 Widget::Widget(std::string type, std::string key)
-    : type_(std::move(type)), key_(std::move(key)) {
+: type_(std::move(type)), key_(std::move(key)) {
     if (type_.empty() || key_.empty()) {
         throw std::invalid_argument("Widget type and key must not be empty");
     }
@@ -62,9 +60,12 @@ Widget& Widget::addChild(std::unique_ptr<Widget> child) {
 }
 
 std::unique_ptr<Widget> Widget::removeChild(const std::string& key) {
-    const auto it = std::find_if(children_.begin(), children_.end(), [&](const auto& child) {
-        return child->key_ == key;
-    });
+    const auto it = std::find_if(
+        children_.begin(),
+        children_.end(),
+        [&](const auto& child) {
+            return child->key_ == key;
+        });
     if (it == children_.end()) return nullptr;
     std::unique_ptr<Widget> result = std::move(*it);
     children_.erase(it);
@@ -141,14 +142,18 @@ void Widget::markPaintDirty() {
     paintDirty_ = true;
 }
 
-void Widget::setProperty(std::string name, PropertyValue value, bool serializable,
-                         bool affectsLayout) {
+void Widget::setProperty(
+    std::string name, PropertyValue value, bool serializable,
+    bool affectsLayout) {
     if (name.empty()) throw std::invalid_argument("Property name must not be empty");
-    const auto it = std::find_if(properties_.begin(), properties_.end(), [&](const Property& item) {
-        return item.name == name;
-    });
+    const auto it = std::find_if(
+        properties_.begin(),
+        properties_.end(),
+        [&](const Property& item) {
+            return item.name == name;
+        });
     if (it == properties_.end()) {
-        properties_.push_back(Property{std::move(name), std::move(value), serializable, affectsLayout});
+        properties_.push_back(Property {std::move(name), std::move(value), serializable, affectsLayout});
         onPropertyChanged(properties_.back().name);
         if (affectsLayout) markLayoutDirty();
         return;
@@ -167,14 +172,13 @@ const Property* Widget::property(const std::string& name) const {
 
 void Widget::render(Renderer& renderer) {
     // Any widget with a Color-valued background property paints its bounds.
-    const char* stateProperty = !enabled_ ? "disabledBackground"
-        : (pressed_ ? "pressedBackground" : (hovered_ ? "hoverBackground" : "background"));
+    const char* stateProperty = !enabled_
+                                ? "disabledBackground"
+                                : (pressed_? "pressedBackground": (hovered_? "hoverBackground": "background"));
     const Property* background = property(stateProperty);
-    if (background == nullptr && stateProperty[0] != 'b')
-        background = property("background");
+    if (background == nullptr && stateProperty[0] != 'b') background = property("background");
     if (background != nullptr) {
-        if (const auto* color = std::get_if<Color>(&background->value))
-            renderer.drawRect(computedBounds_, *color);
+        if (const auto* color = std::get_if<Color>(&background->value)) renderer.drawRect(computedBounds_, *color);
     }
 }
 
@@ -193,37 +197,50 @@ void Widget::render(Renderer& renderer, Font* font) {
             }
             float scale = 16.0f / font->pixelHeight();
             if (const Property* size = property("fontSize")) {
-                if (const auto* value = std::get_if<double>(&size->value))
-                    scale = static_cast<float>(*value) / font->pixelHeight();
+                if (const auto* value = std::get_if<double>(&size->value)) scale = static_cast<float>(*value) / font->
+                        pixelHeight();
             }
             const float textHeight = font->lineHeight() * scale;
             const float horizontalPadding = 10.0f;
             float textX = computedBounds_.x + horizontalPadding;
             const float measuredWidth = font->measureText(*text, scale);
-            std::string alignment = type_ == "Button" ? "center" : "left";
+            std::string alignment = type_ == "Button"? "center": "left";
             if (const Property* align = property("textAlign")) {
                 if (const auto* value = std::get_if<std::string>(&align->value)) alignment = *value;
             }
-            if (alignment == "center")
-                textX = computedBounds_.x + std::max(0.0f, (computedBounds_.width - measuredWidth) * 0.5f);
-            else if (alignment == "right")
-                textX = computedBounds_.x + std::max(0.0f, computedBounds_.width - measuredWidth - horizontalPadding);
+            if (alignment == "center") textX = computedBounds_.x + std::max(
+                0.0f,
+                (computedBounds_.width - measuredWidth) * 0.5f);
+            else if (alignment == "right") textX = computedBounds_.x + std::max(
+                0.0f,
+                computedBounds_.width - measuredWidth - horizontalPadding);
 
             float textY = computedBounds_.y + 6.0f;
-            if (type_ == "Button")
-                textY = computedBounds_.y + std::max(0.0f, (computedBounds_.height - textHeight) * 0.5f);
+            if (type_ == "Button") textY = computedBounds_.y + std::max(
+                0.0f,
+                (computedBounds_.height - textHeight) * 0.5f);
             renderer.pushScissor(computedBounds_);
-            font->drawText(renderer, *text, textX, textY, textColor, scale,
-                           std::max(0.0f, computedBounds_.width - horizontalPadding * 2.0f));
+            font->drawText(
+                renderer,
+                *text,
+                textX,
+                textY,
+                textColor,
+                scale,
+                std::max(0.0f, computedBounds_.width - horizontalPadding * 2.0f));
             renderer.popScissor();
         }
     }
 }
-void Widget::onPropertyChanged(const std::string&) { markPaintDirty(); }
+
+void Widget::onPropertyChanged(const std::string&) {
+    markPaintDirty();
+}
 
 void Widget::assignPath(const std::string& parentId) {
-    id_ = parentId.empty() ? escapePathSegment(key_)
-                           : parentId + "/" + escapePathSegment(key_);
+    id_ = parentId.empty()
+          ? escapePathSegment(key_)
+          : parentId + "/" + escapePathSegment(key_);
     for (const auto& child : children_) child->assignPath(id_);
 }
 
@@ -231,14 +248,15 @@ void renderWidgetTree(Widget& root, Renderer& renderer, Font* font) {
     LayoutEngine::calculate(root);
     std::vector<Widget*> ordered;
     collectWidgets(root, ordered);
-    std::stable_sort(ordered.begin(), ordered.end(), [](const Widget* lhs, const Widget* rhs) {
-        if (lhs->floor() != rhs->floor()) return lhs->floor() < rhs->floor();
-        return lhs->zIndex() < rhs->zIndex();
-    });
+    std::stable_sort(
+        ordered.begin(),
+        ordered.end(),
+        [](const Widget* lhs, const Widget* rhs) {
+            if (lhs->floor() != rhs->floor()) return lhs->floor() < rhs->floor();
+            return lhs->zIndex() < rhs->zIndex();
+        });
     for (Widget* widget : ordered) {
         widget->render(renderer, font);
         widget->clearPaintDirty();
     }
-}
-
-} // namespace tuneui
+}} // namespace tuneui

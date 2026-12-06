@@ -1,6 +1,8 @@
 #include <tuneui/Application.h>
+#include <tuneui/log/Logger.h>
 
 #include <cstdlib>
+#include <cstdio>
 #include <print>
 #include <string>
 
@@ -8,7 +10,7 @@ int main(int argc, char** argv) {
     tuneui::ApplicationConfig config;
     config.projectPath = std::filesystem::path(TUNEUI_SOURCE_DIR) / "ui/project.json";
 
-    // Only keep the frame limit as a command-line option for automated smoke tests.
+    // 命令行只保留帧数限制，供自动化冒烟测试使用。
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         if (arg == "--frames" && i + 1 < argc) {
@@ -23,17 +25,17 @@ int main(int argc, char** argv) {
                 return EXIT_FAILURE;
             }
         } else {
-            std::println(stderr, "Unknown or incomplete argument: ", arg);
+            std::println(stderr, "Unknown or incomplete argument: {}", arg);
             return EXIT_FAILURE;
         }
     }
 
     tuneui::Application app(config);
     app.setOnClick("start_button", [] {
-        std::println("Start button clicked");
+        tuneui::Logger::info("Start button clicked");
     });
     app.setOnClick("settings_button", [] {
-        std::println("Settings button clicked");
+        tuneui::Logger::info("Settings button clicked");
     });
     return app.run();
 }

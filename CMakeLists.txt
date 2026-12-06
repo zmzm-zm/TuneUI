@@ -69,12 +69,30 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(glfw)
 
+# spdlog 是内部日志后端。公开 API 由 tuneui::Logger 封装；
+# TuneUI 是静态库，因此最终应用链接时仍需要 spdlog。
+set(SPDLOG_BUILD_SHARED OFF CACHE BOOL "" FORCE)
+set(SPDLOG_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(SPDLOG_BUILD_EXAMPLE OFF CACHE BOOL "" FORCE)
+set(SPDLOG_BUILD_BENCH OFF CACHE BOOL "" FORCE)
+set(SPDLOG_INSTALL ON CACHE BOOL "" FORCE)
+
+FetchContent_Declare(
+    spdlog
+    GIT_REPOSITORY https://github.com/gabime/spdlog.git
+    GIT_TAG v1.17.0
+    GIT_SHALLOW TRUE
+)
+
+FetchContent_MakeAvailable(spdlog)
+
 # ============================================================
 # 5. TuneUI library
 # ============================================================
 
 add_library(TuneUI STATIC
     src/Application.cpp
+    src/log/Logger.cpp
     # Third-party C sources
     "${THIRD_PARTY_SRC_DIR}/glad.c"
     "${THIRD_PARTY_SRC_DIR}/stb_image.c"
@@ -109,7 +127,7 @@ add_library(TuneUI::TuneUI ALIAS TuneUI)
 
 target_compile_features(TuneUI
     PUBLIC
-        cxx_std_20
+        cxx_std_23
 )
 
 # ============================================================
@@ -139,7 +157,15 @@ target_include_directories(TuneUI SYSTEM
 target_link_libraries(TuneUI
     PRIVATE
         glfw
+        spdlog::spdlog
 )
+
+if(MINGW)
+    target_link_libraries(TuneUI
+            PUBLIC
+            stdc++exp
+    )
+endif()
 
 if(WIN32)
     target_link_libraries(TuneUI
@@ -150,12 +176,6 @@ if(WIN32)
             shell32
             winmm
     )
-if(MINGW)
-    target_link_libraries(TuneUI
-            PUBLIC
-            stdc++exp
-    )
-endif()
 endif()
 
 # ============================================================
@@ -257,6 +277,11 @@ install(
     DESTINATION "${CMAKE_INSTALL_DATADIR}/TuneUI/schemas"
 )
 install(
-    FILES "${CMAKE_CURRENT_SOURCE_DIR}/docs/JSON_FORMAT.md"
+    FILES
+        "${CMAKE_CURRENT_SOURCE_DIR}/docs/API.md"
+        "${CMAKE_CURRENT_SOURCE_DIR}/docs/JSON_FORMAT.md"
+        "${CMAKE_CURRENT_SOURCE_DIR}/docs/INPUT_AND_INTERACTION.md"
+        "${CMAKE_CURRENT_SOURCE_DIR}/docs/STYLE.md"
+        "${CMAKE_CURRENT_SOURCE_DIR}/docs/WIDGET_REGISTRY.md"
     DESTINATION "${CMAKE_INSTALL_DOCDIR}"
 )
