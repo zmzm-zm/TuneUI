@@ -293,7 +293,7 @@
               "children": []
             },
             {
-              "id": "primary-button",
+              "id": "start_button",
               "type": "Button",
               "layout": {
                 "mode": "absolute",
@@ -337,7 +337,7 @@
               "children": []
             },
             {
-              "id": "secondary-button",
+              "id": "settings_button",
               "type": "Button",
               "layout": {
                 "mode": "absolute",

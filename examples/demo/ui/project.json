@@ -4,9 +4,15 @@
   "name": "TuneUI Visual Demo",
   "designSize": [1280, 720],
   "settings": {
-    "scaleMode": "fit"
+    "scaleMode": "fit",
+    "defaultFont": "main-font"
   },
-  "resources": {},
+  "resources": {
+    "main-font": {
+      "type": "font",
+      "path": "assets/fonts/JetBrainsMono-Bold.ttf"
+    }
+  },
   "components": [],
   "pages": [
     {

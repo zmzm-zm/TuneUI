@@ -18,7 +18,7 @@ endif()
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
-set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
@@ -74,6 +74,7 @@ FetchContent_MakeAvailable(glfw)
 # ============================================================
 
 add_library(TuneUI STATIC
+    src/Application.cpp
     # Third-party C sources
     "${THIRD_PARTY_SRC_DIR}/glad.c"
     "${THIRD_PARTY_SRC_DIR}/stb_image.c"
@@ -149,6 +150,12 @@ if(WIN32)
             shell32
             winmm
     )
+if(MINGW)
+    target_link_libraries(TuneUI
+            PUBLIC
+            stdc++exp
+    )
+endif()
 endif()
 
 # ============================================================
@@ -216,30 +223,17 @@ install(
 # included in this install step and use the same install prefix.
 
 # ============================================================
-# 10. Examples
-# ============================================================
-
-option(
-    TUNEUI_BUILD_EXAMPLES
-    "Build TuneUI example programs"
-    OFF
-)
-
-if(TUNEUI_BUILD_EXAMPLES)
-    add_subdirectory(examples)
-endif()
-
-# ============================================================
-# 11. Tests
+# 10. Examples and tests
 # ============================================================
 
 include(CTest)
 
-option(
-    TUNEUI_BUILD_TESTS
-    "Build TuneUI tests"
-    OFF
-)
+option(TUNEUI_BUILD_EXAMPLES "Build TuneUI example programs" OFF)
+option(TUNEUI_BUILD_TESTS "Build TuneUI tests" OFF)
+
+if(TUNEUI_BUILD_EXAMPLES)
+    add_subdirectory(examples)
+endif()
 
 if(TUNEUI_BUILD_TESTS AND BUILD_TESTING)
     set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
@@ -263,8 +257,6 @@ install(
     DESTINATION "${CMAKE_INSTALL_DATADIR}/TuneUI/schemas"
 )
 install(
-    FILES
-        "${CMAKE_CURRENT_SOURCE_DIR}/docs/guide.md"
-        "${CMAKE_CURRENT_SOURCE_DIR}/docs/api.md"
+    FILES "${CMAKE_CURRENT_SOURCE_DIR}/docs/JSON_FORMAT.md"
     DESTINATION "${CMAKE_INSTALL_DOCDIR}"
 )
