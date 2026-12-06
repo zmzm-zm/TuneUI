@@ -25,6 +25,38 @@ int main() {
 
 通过 `setOnClick(widgetId, handler)` 注册运行时点击回调。通过 `registerWidget(descriptor)` 在初始化前注册自定义控件。
 
+默认启用 JSON 热重载：Application 会轮询项目清单、项目目录下的 JSON 文件，以及项目目录中的子目录。文件内容在防抖时间内保持稳定后，TuneUI 会重新加载并验证整个项目，再创建新的活动页面运行时树。默认轮询间隔为 200 ms，防抖时间为 250 ms。可通过 `ApplicationConfig` 调整或关闭：
+
+```cpp
+tuneui::ApplicationConfig config;
+config.enableJsonHotReload = true;
+config.jsonHotReloadPollIntervalMs = 200;
+config.jsonHotReloadDebounceMs = 300;
+tuneui::Application app(config);
+```
+
+热重载失败（例如 JSON 语法错误、引用文件缺失或控件类型未知）时，TuneUI 保留当前画面，并通过 Logger 与 `lastError()` 报告错误；文件再次修改后会重新尝试。成功热重载会重建当前活动页面的 Widget 树，因此 Hover、Pressed 等瞬时交互状态和未重新注册的运行时属性不会保留；`setOnClick()` 注册的回调会按节点 ID 重新绑定。页面背景、页面结构、节点顺序、控件类型、属性、布局和设计尺寸均会从磁盘重新读取。
+
+初始化后可通过属性、布局、节点结构和 Layer 编辑接口修改活动文档。修改会先进入文档变更队列，在下一次 `update()` 或 `render()` 的安全同步点应用到运行时树；因此可在点击回调中提交修改，不会在输入分发器遍历组件树时立即销毁当前节点。
+
+| 接口 | 作用 |
+| --- | --- |
+| `setProperty(nodeId, name, value)` | 修改已加载项目中指定节点的 JSON 属性。 |
+| `removeProperty(nodeId, name)` | 删除节点的 JSON 属性。 |
+| `setLayout(nodeId, layout)` | 更新节点的布局 JSON。 |
+| `insertNode(pageId, layerId, parentId, node)` | 将节点子树插入指定页面的 Layer 根部或已有父节点下。 |
+| `removeNode(nodeId)` | 删除节点及其后代。 |
+| `setNodeType(nodeId, type)` | 修改节点控件类型，并在同步时替换对应 Widget。 |
+| `moveNode(nodeId, pageId, layerId, parentId, index)` | 在页面、Layer 或父节点之间移动节点；默认追加到目标列表末尾。 |
+| `insertLayer(pageId, layer, index)` | 在页面中插入 Layer；默认追加到末尾。 |
+| `removeLayer(pageId, layerId)` | 删除 Layer 及其所有节点。 |
+| `moveLayer(pageId, layerId, index)` | 在同一页面内调整 Layer 顺序。 |
+| `setLayerZIndex(pageId, layerId, zIndex)` | 更新 Layer 的 Z 顺序值。 |
+| `setLayerClip(pageId, layerId, clip)` | 更新 Layer 的裁剪标记（当前仅保存元数据）。 |
+| `setLayerLayout(pageId, layerId, layout)` | 更新 Layer 布局 JSON。 |
+
+以上接口要求 Application 已成功初始化。它们只修改文档并排队，不会在调用点立即改动运行时树；下一次 `update()` 或 `render()` 会自动同步。这样可以安全地从 Widget 点击回调中提交变更。方法返回 `true` 表示文档修改已接受，不代表后续运行时同步一定成功；同步错误可通过 `lastError()` 查询，失败变更会保留并在后续帧重试。
+
 ---
 
 ## 目录
@@ -42,6 +74,8 @@ int main() {
 11. [Layout / 布局](#11-layout--布局)
 12. [常见问题与坑](#12-常见问题与坑)
 13. [Logger / 日志系统](#logger--日志系统)
+14. [RuntimeReconciler / 运行时同步](#14-runtimereconciler--运行时同步)
+15. [JSON 热重载](#15-json-热重载)
 
 ---
 
@@ -243,6 +277,7 @@ enum class CursorShape { Arrow, IBeam, Hand, HResize, VResize, Crosshair };
 | `float contentScaleX() const` / `contentScaleY()` / `contentScale()` | 物理像素 / 逻辑像素；无效窗口返回 1。`contentScale()` 返回 X 方向。 |
 | `void makeCurrent()` | 让本窗口的 GL 上下文成为当前上下文。 |
 | `void setTitle(const std::string& title)` | 修改窗口标题。 |
+| `void setSize(int width, int height)` | 修改窗口逻辑像素尺寸；宽高会限制为至少 1。 |
 | `void setVSync(bool enabled)` | 开关垂直同步（会先 `makeCurrent`）。 |
 | `std::string clipboardString() const` / `void setClipboardString(const std::string&)` | 剪贴板读写；无窗口/读取失败时返回空串。 |
 | `double time() const` | GLFW 启动以来的秒数。 |
@@ -884,13 +919,14 @@ struct Property {
 | 接口 | 说明 |
 | --- | --- |
 | `setProperty(std::string name, PropertyValue value, bool serializable = true, bool affectsLayout = false)` | 按名称插入或替换属性；属性变化后调用 `onPropertyChanged(name)`。 |
+| `removeProperty(const std::string& name)` | 删除指定属性；成功返回 `true`，并按属性的 `affectsLayout` 标记布局或绘制失效。 |
 | `property(const std::string& name) const` | 返回属性只读指针；不存在时为 `nullptr`。 |
 | `properties() const` | 返回按插入顺序排列的只读属性列表。 |
 | `Property::type() const` | 根据 variant 当前持有的类型返回 `PropertyType`。 |
 
 `serializable` 只是“是否应被序列化”的元数据标记；本阶段没有序列化器。`affectsLayout=true` 时，设置该属性会触发布局脏标记；否则由属性变更回调负责更新控件状态。
 
-当前 `setProperty()` 不比较新旧值是否相同，重复设置相同值仍会走属性变更流程。属性列表按插入顺序保存；替换已有属性不会改变其位置。
+当前 `setProperty()` 不比较新旧值是否相同，重复设置相同值仍会走属性变更流程。属性列表按插入顺序保存；替换已有属性不会改变其位置。`removeProperty()` 删除时会保留其它属性的相对顺序。
 
 ---
 
@@ -1113,3 +1149,140 @@ int main() {
 
 ---
 
+
+
+## 文档变更记录 / ChangeSet
+
+`UIDocument` 会记录属性、布局、节点结构和 Layer 结构等修改，包括 `setNodeType()`、`moveNode()`、`insertLayer()`、`removeLayer()`、`moveLayer()` 与 Layer 属性更新。未消费的变更会按发生顺序累积，不会被下一次修改覆盖。
+
+| 接口 | 说明 |
+| --- | --- |
+| `lastChangeSet() const` | 返回当前尚未消费的累计变更集。为兼容现有接口，保留该名称；它不再只表示最近一次修改。 |
+| `pendingChangeSet() const` | `lastChangeSet()` 的语义更明确的别名，推荐新代码使用。 |
+| `takeChangeSet()` | 将累计变更集移出并清空待处理队列。没有待处理变更时返回空集合。 |
+| `clearChangeSet(expectedRevision)` | 仅当当前待处理变更集仍处于指定版本时清空；供同步器确认消费，避免误删更新版本的变更。 |
+| `removeProperty(nodeId, name)` | 删除文档节点上的属性，并记录 `ChangeSet::Kind::PropertyRemoved`。 |
+
+每次成功的文档修改都会递增 `revision()`；一组尚未消费的变更集中的 `revision` 表示其中最后一次修改对应的文档版本。读取 `lastChangeSet()` 不会清空变更；可通过 `takeChangeSet()` 显式取走，也可由 `RuntimeReconciler` 在成功同步后通过 `clearChangeSet()` 确认消费。
+
+
+## 14. RuntimeReconciler / 运行时同步
+
+`RuntimeReconciler` 将 `UIDocument` 的待处理变更应用到指定活动页面的 `RuntimeTree`。它通过 `RuntimeTree::nodes` 查找既有 Widget，并优先原地更新；不会因为普通属性或布局变化而重建整棵组件树。
+
+```cpp
+#include <utility>
+#include <tuneui/Application.h>
+
+// Application 已 initialize() 后：
+app.setProperty("start_button", "text", "继续");
+app.setLayout("start_button", {
+    {"position", {24, 32}},
+    {"size", {180, 44}}
+});
+
+// 插入节点时，parentId 为空表示插入到指定 layer 的根部。
+tuneui::NodeData panel;
+panel.id = "settings_panel";
+panel.type = "Panel";
+app.insertNode("main", "content", {}, std::move(panel));
+app.removeNode("settings_panel");
+```
+
+### 14.1 支持的变更
+
+| 变更 | 当前行为 |
+| --- | --- |
+| `PropertyChanged` | 按节点描述符转换类型并更新属性。 |
+| `PropertyRemoved` | 有默认值时恢复默认值；没有默认值时移除对应的序列化运行时属性。 |
+| `LayoutChanged` | 重新解析当前支持的布局字段，并使布局失效。 |
+| `NodeInserted` | 创建新增节点及其后代，挂载到文档指定的父节点或 Layer，并登记所有节点映射。 |
+| `NodeRemoved` | 脱离节点子树，并清除子树内全部 `NodeId -> Widget*` 映射。 |
+| `NodeMoved` | 在同一页面的父节点/Layer 间移动时复用原 Widget，并按文档顺序调整兄弟节点。跨页面移动时，当前活动页只同步其自身最终结构。 |
+| `NodeTypeChanged` | 创建新类型的 Widget，迁移点击回调、非序列化属性及子 Widget；被替换节点的裸指针失效。 |
+| `LayerInserted` | 创建 Layer 及其节点子树，并登记映射。 |
+| `LayerRemoved` | 移除 Layer；其最终仍留在文档中的节点会先完成移动，再清除已删除 Layer。 |
+| `LayerMoved` | 保留 Layer 实例并调整页面内顺序。 |
+| `LayerChanged` | 更新 Layer 的布局、`zIndex` 和 `clip` 元数据。 |
+
+未变化的 Widget 实例会保留，因此其运行时点击回调和非序列化属性不会因上述更新而丢失。文档属性被删除时，描述符定义了默认值则恢复默认值；非序列化运行时属性不会被同步器清除。
+
+### 14.2 同步时机
+
+`Application::update()` 在输入分发前应用已有变更；`Application::render()` 在绘制前再次检查变更。这样在点击回调中调用文档修改接口时，不会在 `InputDispatcher` 正遍历组件树期间销毁节点，而是在输入分发完成后的渲染阶段应用。删除节点或其他结构性变更前，Application 会清除旧树上的悬停与鼠标捕获状态，避免输入状态继续引用已删除节点。
+
+应用也可以直接使用 `UIDocument`、`WidgetFactory` 和 `RuntimeReconciler` 组合自定义同步流程。`RuntimeReconciler::reconcile()` 只消费成功应用的变更版本；若构建新节点失败，原变更仍保留，可在修正文档后重试。当前同步不是事务性回滚：同一批次中较早完成的结构修改不会因后续节点创建失败而撤销。为保证重试，新增节点和 Layer 在挂载成功后会立即登记到运行时映射；下一次重试会识别已挂载的对象并继续应用文档最终状态。
+
+### 14.3 当前限制
+
+- 同步范围是调用时指定的活动页面。其他页面的节点结构会由文档保留，但不会在当前运行时树中显示；切换到对应页面后应重新创建其运行时树。
+- `Layer.clip` 当前仅同步为运行时属性，实际渲染裁剪（Scissor）尚未实现。
+- 页面背景和页面级设计尺寸的 C++ 运行时编辑尚未纳入 ChangeSet；通过磁盘 JSON 热重载修改这些数据仍然有效。
+- 当前布局解析仍以已有工厂支持的 `mode`、`position`、`size`、`spacing` 为准；完整 BoxModel、`fit/fill` 与响应式约束属于后续布局阶段。
+
+
+
+### 14.4 节点移动、类型变更与 Layer 操作
+
+`Application` 和 `UIDocument` 支持在运行期间修改节点类型、移动节点以及编辑 Layer。修改记录会累积到下一次安全同步点，由 `RuntimeReconciler` 根据文档的最终树结构同步运行时 Widget 树。
+
+### 节点类型与位置
+
+```cpp
+// 把 Button 类型替换为 Label。相同节点 ID 的运行时点击回调和非序列化属性会保留。
+app.setNodeType("startButton", "Label");
+
+// 移动到同一页面指定 Layer 的根节点列表末尾。
+app.moveNode("startButton", "main", "overlay");
+
+// 移动到另一个节点的子节点列表第 0 位。
+app.moveNode("startButton", "main", "content", "toolbar", 0);
+```
+
+`moveNode` 的目标父节点必须属于指定目标 Layer；将节点移动到自身或其后代下面会被拒绝。`index` 是节点从原位置移除后的目标列表索引，默认值表示追加到末尾。节点 ID 在整个文档中必须保持唯一。
+
+类型改变时，TuneUI 会创建新类型的 Widget 实例，并尽可能迁移原实例的点击回调、非序列化运行时属性和现有子节点。因此，节点本身的地址会改变，保存的裸 `Widget*` 不应跨类型变更继续使用；应通过节点 ID 重新查询 `RuntimeTree`。
+
+### Layer 操作
+
+```cpp
+LayerData overlay;
+overlay.id = "overlay";
+overlay.zIndex = 10;
+app.insertLayer("main", std::move(overlay));
+
+app.setLayerZIndex("main", "overlay", 20);
+app.setLayerLayout("main", "overlay", {
+    {"position", {0, 0}},
+    {"size", {1280, 720}}
+});
+app.setLayerClip("main", "overlay", true);
+app.moveLayer("main", "overlay", 0);
+app.removeLayer("main", "overlay");
+```
+
+Layer 的插入顺序、`zIndex`、布局数据和 `clip` 标记会同步到运行时 Layer Widget。当前 `clip` 仅作为 Layer 的运行时属性保存；实际渲染裁剪尚未实现，不能把该字段当作已生效的裁剪开关。
+
+节点和 Layer 结构变更在 `Application::update()` 的输入分发前或 `Application::render()` 的下一次同步点处理。变更失败时，ChangeSet 保留以便修正后重试。重排和跨父级移动会尽量复用原 Widget 实例；类型变化是有意的实例替换。
+
+---
+
+## 15. JSON 热重载
+
+### 15.1 监控范围
+
+Application 默认监控 `projectPath` 指向的项目清单、项目根目录下的 JSON 文件，以及项目根目录下的子目录变化。文件快照同时比较修改时间、大小和内容哈希，因此相同长度的 JSON 修改也能被检测。
+
+### 15.2 防抖与失败处理
+
+文件变化后，必须在 `jsonHotReloadDebounceMs` 指定的静默时间内保持稳定，才会触发重新加载。若编辑器采用临时文件写入或原子替换，也会在内容稳定后处理。
+
+新项目先加载到临时 `UIDocument` 并创建候选运行时树；所有步骤成功后才替换当前状态。加载、校验或控件创建失败时保留旧文档和旧画面，不会把半成品覆盖到当前运行时。失败快照不会每帧重复报错；文件发生下一次变化时会重新尝试。
+
+### 15.3 当前边界
+
+- 热重载会重建当前活动页面的整个 Widget 树；这与 C++ API 的增量 `RuntimeReconciler` 不同。
+- 已通过 `setOnClick()` 注册的回调按节点 ID 重新绑定；Widget 内部瞬时状态和自定义运行时数据不会自动迁移。
+- 目前监控 JSON 文件，不监控字体/图片等二进制资源内容；如果 JSON 中的资源路径改变，会重新加载字体引用。
+- 热重载检查在 `Application::update()` 中执行；手动循环必须持续调用 `update()`。
+- 轮询机制不依赖平台专属文件通知 API，适用于当前 Windows + MinGW 配置。

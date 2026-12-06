@@ -273,6 +273,12 @@ void Window::setTitle(const std::string& title) {
     }
 }
 
+void Window::setSize(int width, int height) {
+    if (window_ != nullptr) {
+        glfwSetWindowSize(window_, std::max(1, width), std::max(1, height));
+    }
+}
+
 void Window::setVSync(bool enabled) {
     if (window_ != nullptr) {
         glfwMakeContextCurrent(window_);

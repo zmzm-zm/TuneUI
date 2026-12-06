@@ -2,14 +2,15 @@
 
 TuneUI 是一个基于 **C++23、GLFW 和 OpenGL 3.3 Core** 的保留模式 UI 库。UI 项目的持久化配置由 JSON 文档保存，C++ 运行时通过控件工厂创建 RuntimeTree，再由布局、输入和渲染模块处理。
 
-> 项目仍处于开发阶段，公开 API 可能调整。当前包含 JSON 文档模型、控件注册与创建、基础布局和矩形绘制、ASCII 字体文本绘制、Button 鼠标交互，以及统一日志系统。运行时增量同步、完整布局、键盘焦点和独立调试器仍未实现。
+> 项目仍处于开发阶段，公开 API 可能调整。当前包含 JSON 文档模型、控件注册与创建、基础布局和矩形绘制、ASCII 字体文本绘制、Button 鼠标交互、统一日志系统，以及首版运行时增量同步。完整布局、键盘焦点和独立调试器仍未实现。
 
 ## 当前能力
 
 | 模块 | 已有能力 | 当前限制 |
 | --- | --- | --- |
-| 文档 | 项目清单和页面 JSON 加载、校验、保存、基础修改 API、revision/ChangeSet | 尚未接入 JSON Schema 验证；组件实例化未完成 |
+| 文档 | 项目清单和页面 JSON 加载、校验、保存、属性/布局/节点修改、revision/ChangeSet | 尚未接入 JSON Schema 验证；组件实例化未完成 |
 | Widget | Panel、Label、Button，Registry、Factory、属性系统 | 自定义控件需通过 C++ 注册和实现 |
+| 运行时同步 | 属性、布局更新；节点子树插入、删除、移动和类型替换；Layer 插入、删除、重排与属性更新；尽量保留 Widget 实例 | `Layer.clip` 目前只保存为运行时属性，实际裁剪尚未实现 |
 | 布局 | Absolute、Horizontal、Vertical | fit/fill、flex、百分比和完整 BoxModel 解析未完成 |
 | 渲染 | OpenGL 矩形、纹理、TrueType 字体图集 | 字体目前仅支持 ASCII 32–127 |
 | 输入 | 鼠标悬停、按下、释放、点击回调和禁用状态 | 键盘焦点、Tab 导航、事件冒泡和输入框未实现 |
@@ -91,8 +92,8 @@ Demo 会加载 JSON 页面、创建 RuntimeTree、加载字体、绘制控件并
 
 ```text
 TuneUI/
-├── include/tuneui/       # 公共头文件
-├── src/                  # 平台、渲染、UI、文档、控件和日志实现
+├── include/tuneui/       # 公共头文件（含 runtime/RuntimeReconciler.h）
+├── src/                  # 平台、渲染、UI、文档、runtime、控件和日志实现
 ├── examples/
 │   └── demo/
 │       ├── main.cpp
@@ -108,3 +109,9 @@ TuneUI/
 ├── third_party/          # 本地 GLAD、GLM、KHR、stb 和 nlohmann/json 文件
 └── README.md
 ```
+
+## 运行时文档编辑
+
+运行期间可以通过 `Application` API 修改节点属性、布局、节点类型与父子关系，也可以插入、删除、排序和更新 Layer。`RuntimeReconciler` 会在安全同步点把文档结构反映到当前活动页面：普通属性/布局更新、节点移动和 Layer 重排尽量复用原 Widget；节点类型变化会创建新 Widget，并迁移点击回调、非序列化属性和子节点。JSON 文件热重载用于外部编辑器保存文件后的整页项目更新；C++ API 则用于程序内的增量编辑。
+
+注意：Layer 的 `clip` 当前会保存并同步为运行时属性，但渲染裁剪尚未实现。

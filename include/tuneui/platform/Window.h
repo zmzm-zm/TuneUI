@@ -64,6 +64,7 @@ public:
     void makeCurrent();
 
     void setTitle(const std::string& title);
+    void setSize(int width, int height);
     void setVSync(bool enabled);
 
     // Clipboard access for text widgets. Returns an empty string when there is

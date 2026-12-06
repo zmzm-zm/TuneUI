@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -39,8 +40,14 @@ public:
     /** Returns children in insertion order. */
     const std::vector<std::unique_ptr<Widget>>& children() const { return children_; }
 
-    /** Adds a child and assigns its path-based ID. */
+    /** Adds a child at the end and assigns its path-based ID. */
     Widget& addChild(std::unique_ptr<Widget> child);
+    /** Inserts a child at a specific sibling position. */
+    Widget& insertChild(std::unique_ptr<Widget> child, std::size_t index);
+    /** Returns the direct child index, or children().size() if not found. */
+    std::size_t childIndex(const std::string& key) const;
+    /** Copies non-document runtime state to a replacement widget. */
+    void copyRuntimeStateTo(Widget& target) const;
     /** Detaches a child by key without destroying it. */
     std::unique_ptr<Widget> removeChild(const std::string& key);
     /** Finds a direct child by stable key. */
@@ -94,6 +101,8 @@ public:
     /** Inserts or replaces a named property. */
     void setProperty(std::string name, PropertyValue value, bool serializable = true,
                      bool affectsLayout = false);
+    /** Removes a property and invalidates the affected layout or paint state. */
+    bool removeProperty(const std::string& name);
     /** Returns a property by name, or nullptr when absent. */
     const Property* property(const std::string& name) const;
     /** Returns all properties in insertion order. */

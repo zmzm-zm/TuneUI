@@ -115,8 +115,10 @@ add_library(TuneUI STATIC
     src/ui/Property.cpp
     src/ui/Widget.cpp
 
-    # JSON document model
+    # JSON document model and incremental runtime synchronization
     src/document/Document.cpp
+    src/runtime/RuntimeReconciler.cpp
+    src/runtime/JsonFileWatcher.cpp
 
     # Widget descriptors and JSON-to-runtime factory
     src/widgets/WidgetRegistry.cpp
@@ -160,13 +162,6 @@ target_link_libraries(TuneUI
         spdlog::spdlog
 )
 
-if(MINGW)
-    target_link_libraries(TuneUI
-            PUBLIC
-            stdc++exp
-    )
-endif()
-
 if(WIN32)
     target_link_libraries(TuneUI
         PRIVATE
@@ -176,6 +171,13 @@ if(WIN32)
             shell32
             winmm
     )
+endif()
+
+# GCC's C++23 std::print implementation in some MinGW distributions has
+# terminal helpers in libstdc++exp. PUBLIC is required because TuneUI is
+# static and consumers may also use std::print in their own translation units.
+if(MINGW)
+    target_link_libraries(TuneUI PUBLIC stdc++exp)
 endif()
 
 # ============================================================

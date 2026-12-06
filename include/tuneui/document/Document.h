@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -72,7 +73,19 @@ struct DocumentData {
 };
 
 struct ChangeSet {
-    enum class Kind { PropertyChanged, LayoutChanged, NodeInserted, NodeRemoved, NodeMoved, NodeTypeChanged };
+    enum class Kind {
+        PropertyChanged,
+        PropertyRemoved,
+        LayoutChanged,
+        NodeInserted,
+        NodeRemoved,
+        NodeMoved,
+        NodeTypeChanged,
+        LayerInserted,
+        LayerRemoved,
+        LayerMoved,
+        LayerChanged
+    };
     struct Change {
         Kind kind;
         NodeId nodeId;
@@ -100,13 +113,46 @@ public:
     const NodeData* findNode(const NodeId& id) const;
     NodeData* findNode(const NodeId& id);
     const PageData* findPage(const std::string& id) const;
+    /**
+     * Returns all unconsumed changes in mutation order.
+     * The set accumulates until takeChangeSet() is called.
+     */
     const ChangeSet& lastChangeSet() const { return lastChangeSet_; }
+    /** Preferred name for the accumulated, not-yet-consumed change set. */
+    const ChangeSet& pendingChangeSet() const { return lastChangeSet_; }
+    /** Moves out and clears the accumulated change set. */
+    ChangeSet takeChangeSet();
+    /** Clears pending changes only when no newer revision has been recorded. */
+    bool clearChangeSet(std::uint64_t expectedRevision);
 
     bool setProperty(const NodeId& id, const std::string& name, Json value);
+    /** Removes a serialized property and records PropertyRemoved. */
+    bool removeProperty(const NodeId& id, const std::string& name);
     bool setLayout(const NodeId& id, Json layout);
     bool insertNode(const std::string& pageId, const std::string& layerId,
                     const NodeId& parentId, NodeData node);
     bool removeNode(const NodeId& id);
+    /** Changes a node's registered widget type; runtime replacement is reconciled later. */
+    bool setNodeType(const NodeId& id, std::string type);
+    /** Moves a node to a layer root or parent child list. Index is measured after detachment. */
+    bool moveNode(
+        const NodeId& id,
+        const std::string& targetPageId,
+        const std::string& targetLayerId,
+        const NodeId& targetParentId = {},
+        std::size_t index = static_cast<std::size_t>(-1));
+
+    /** Inserts a layer at index; the default appends it to the page. */
+    bool insertLayer(
+        const std::string& pageId,
+        LayerData layer,
+        std::size_t index = static_cast<std::size_t>(-1));
+    bool removeLayer(const std::string& pageId, const std::string& layerId);
+    /** Moves a layer within its page. Index is measured after detachment. */
+    bool moveLayer(const std::string& pageId, const std::string& layerId, std::size_t index);
+    bool setLayerZIndex(const std::string& pageId, const std::string& layerId, int zIndex);
+    bool setLayerClip(const std::string& pageId, const std::string& layerId, bool clip);
+    bool setLayerLayout(const std::string& pageId, const std::string& layerId, Json layout);
 
 private:
     DocumentData data_;

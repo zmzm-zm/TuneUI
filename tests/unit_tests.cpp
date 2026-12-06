@@ -4,11 +4,14 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <cstdint>
 #include <string>
+#include <utility>
 
 #include <tuneui/platform/InputState.h>
 #include <tuneui/ui/InputDispatcher.h>
 #include <tuneui/ui/Layout.h>
+#include <tuneui/ui/Widget.h>
 #include <tuneui/render/Math.h>
 #include <tuneui/widgets/WidgetRegistry.h>
 #include <tuneui/widgets/WidgetFactory.h>
@@ -507,6 +510,64 @@ TEST(UIDocument, MutationsCreateRevisionAndChangeSet) {
     EXPECT_EQ(document.lastChangeSet().changes.front().kind, tuneui::ChangeSet::Kind::PropertyChanged);
 }
 
+TEST(UIDocument, AccumulatesChangesUntilTheyAreConsumed) {
+    TemporaryProject project;
+    tuneui::UIDocument document;
+    ASSERT_TRUE(document.load(project.root / "project.json"));
+
+    ASSERT_TRUE(document.setProperty("heading", "text", "Updated"));
+    const tuneui::Json newLayout = {
+        {"mode", "absolute"},
+        {"position", tuneui::Json::array({20, 30})},
+        {"size", tuneui::Json::array({240, 48})}
+    };
+    ASSERT_TRUE(document.setLayout("heading", newLayout));
+    ASSERT_TRUE(document.removeProperty("heading", "text"));
+
+    EXPECT_EQ(document.revision(), 3u);
+    ASSERT_EQ(document.pendingChangeSet().changes.size(), 3u);
+    EXPECT_EQ(document.pendingChangeSet().changes[0].kind, tuneui::ChangeSet::Kind::PropertyChanged);
+    EXPECT_EQ(document.pendingChangeSet().changes[1].kind, tuneui::ChangeSet::Kind::LayoutChanged);
+    EXPECT_EQ(document.pendingChangeSet().changes[2].kind, tuneui::ChangeSet::Kind::PropertyRemoved);
+
+    const tuneui::ChangeSet consumed = document.takeChangeSet();
+    EXPECT_EQ(consumed.revision, 3u);
+    EXPECT_EQ(consumed.changes.size(), 3u);
+    EXPECT_TRUE(document.pendingChangeSet().empty());
+    EXPECT_TRUE(document.takeChangeSet().empty());
+    EXPECT_EQ(document.revision(), 3u);
+}
+
+TEST(UIDocument, ClearChangeSetRequiresTheMatchingRevision) {
+    TemporaryProject project;
+    tuneui::UIDocument document;
+    ASSERT_TRUE(document.load(project.root / "project.json"));
+
+    ASSERT_TRUE(document.setProperty("heading", "text", "Updated"));
+    EXPECT_FALSE(document.clearChangeSet(0));
+    EXPECT_FALSE(document.pendingChangeSet().empty());
+
+    ASSERT_TRUE(document.setLayout(
+        "heading",
+        tuneui::Json{{"position", tuneui::Json::array({20, 30})}}));
+    EXPECT_FALSE(document.clearChangeSet(1));
+    ASSERT_EQ(document.pendingChangeSet().changes.size(), 2u);
+
+    EXPECT_TRUE(document.clearChangeSet(2));
+    EXPECT_TRUE(document.pendingChangeSet().empty());
+}
+
+TEST(UIDocument, RemovePropertyRejectsMissingNodeOrProperty) {
+    TemporaryProject project;
+    tuneui::UIDocument document;
+    ASSERT_TRUE(document.load(project.root / "project.json"));
+
+    EXPECT_FALSE(document.removeProperty("missing", "text"));
+    EXPECT_FALSE(document.removeProperty("heading", "missing"));
+    EXPECT_EQ(document.revision(), 0u);
+    EXPECT_TRUE(document.lastChangeSet().empty());
+}
+
 TEST(UIDocument, RejectsProjectPathTraversal) {
     TemporaryProject project;
     std::ofstream out(project.root / "project.json", std::ios::trunc);
@@ -521,6 +582,25 @@ TEST(UIDocument, RejectsProjectPathTraversal) {
 // ---------------------------------------------------------------------------
 // WidgetRegistry / WidgetFactory
 // ---------------------------------------------------------------------------
+
+TEST(Widget, RemovesPropertiesAndInvalidatesAffectedState) {
+    tuneui::Widget widget("Label", "label");
+    widget.setProperty("text", std::string("Hello"), true, false);
+    widget.clearPaintDirty();
+
+    EXPECT_NE(widget.property("text"), nullptr);
+    EXPECT_TRUE(widget.removeProperty("text"));
+    EXPECT_EQ(widget.property("text"), nullptr);
+    EXPECT_TRUE(widget.isPaintDirty());
+    EXPECT_FALSE(widget.removeProperty("text"));
+
+    widget.setProperty("fontSize", 16.0, true, true);
+    tuneui::LayoutEngine::calculate(widget);
+    EXPECT_FALSE(widget.isLayoutDirty());
+
+    EXPECT_TRUE(widget.removeProperty("fontSize"));
+    EXPECT_TRUE(widget.isLayoutDirty());
+}
 
 TEST(WidgetRegistry, RegistersAndFindsWidgetDescriptors) {
     tuneui::WidgetRegistry registry;
@@ -664,4 +744,143 @@ TEST(WidgetFactory, ReportsMissingPage) {
     EXPECT_FALSE(tree.valid());
     ASSERT_FALSE(tree.errors().empty());
     EXPECT_NE(tree.errors().front().find("Page not found"), std::string::npos);
+}
+
+// ---------------------------------------------------------------------------
+// Additional document mutation / persistence regression tests
+// ---------------------------------------------------------------------------
+
+TEST(UIDocument, RepeatedIdenticalMutationsDoNotAdvanceRevision) {
+    TemporaryProject project;
+    tuneui::UIDocument document;
+    ASSERT_TRUE(document.load(project.root / "project.json"));
+
+    ASSERT_TRUE(document.setProperty("heading", "text", "Hello"));
+    EXPECT_EQ(document.revision(), 0u);
+    EXPECT_TRUE(document.pendingChangeSet().empty());
+
+    const tuneui::Json originalLayout = document.findNode("heading")->layout;
+    ASSERT_TRUE(document.setLayout("heading", originalLayout));
+    EXPECT_EQ(document.revision(), 0u);
+    EXPECT_TRUE(document.pendingChangeSet().empty());
+}
+
+TEST(UIDocument, RejectsInvalidLayoutAndEmptyPropertyNamesWithoutMutation) {
+    TemporaryProject project;
+    tuneui::UIDocument document;
+    ASSERT_TRUE(document.load(project.root / "project.json"));
+
+    EXPECT_FALSE(document.setProperty("heading", "", "ignored"));
+    EXPECT_FALSE(document.setLayout("heading", tuneui::Json::array({1, 2})));
+    EXPECT_FALSE(document.setLayout("missing", tuneui::Json::object()));
+    EXPECT_EQ(document.revision(), 0u);
+    EXPECT_TRUE(document.pendingChangeSet().empty());
+}
+
+TEST(UIDocument, InsertsNodeAtLayerRootAndUnderExistingParent) {
+    TemporaryProject project;
+    tuneui::UIDocument document;
+    ASSERT_TRUE(document.load(project.root / "project.json"));
+
+    tuneui::NodeData rootNode;
+    rootNode.id = "new-root";
+    rootNode.type = "Panel";
+    tuneui::NodeData nestedNode;
+    nestedNode.id = "nested";
+    nestedNode.type = "Label";
+
+    ASSERT_TRUE(document.insertNode("main", "content", "", rootNode));
+    ASSERT_TRUE(document.insertNode("main", "content", "heading", nestedNode));
+
+    ASSERT_NE(document.findNode("new-root"), nullptr);
+    ASSERT_NE(document.findNode("nested"), nullptr);
+    ASSERT_EQ(document.findNode("heading")->children.size(), 1u);
+    EXPECT_EQ(document.findNode("heading")->children.front().id, "nested");
+
+    ASSERT_EQ(document.pendingChangeSet().changes.size(), 2u);
+    EXPECT_EQ(document.pendingChangeSet().changes[0].kind, tuneui::ChangeSet::Kind::NodeInserted);
+    EXPECT_EQ(document.pendingChangeSet().changes[0].nodeId, "new-root");
+    EXPECT_EQ(document.pendingChangeSet().changes[1].kind, tuneui::ChangeSet::Kind::NodeInserted);
+    EXPECT_EQ(document.pendingChangeSet().changes[1].nodeId, "nested");
+}
+
+TEST(UIDocument, RejectsInvalidInsertionsWithoutAdvancingRevision) {
+    TemporaryProject project;
+    tuneui::UIDocument document;
+    ASSERT_TRUE(document.load(project.root / "project.json"));
+
+    tuneui::NodeData empty;
+    EXPECT_FALSE(document.insertNode("main", "content", "", empty));
+
+    tuneui::NodeData duplicate;
+    duplicate.id = "heading";
+    duplicate.type = "Label";
+    EXPECT_FALSE(document.insertNode("main", "content", "", duplicate));
+
+    tuneui::NodeData missingParent;
+    missingParent.id = "orphan";
+    missingParent.type = "Panel";
+    EXPECT_FALSE(document.insertNode("main", "content", "missing-parent", missingParent));
+
+    tuneui::NodeData duplicateNested;
+    duplicateNested.id = "new-node";
+    duplicateNested.type = "Panel";
+    tuneui::NodeData duplicateChild;
+    duplicateChild.id = "new-node";
+    duplicateChild.type = "Label";
+    duplicateNested.children.push_back(std::move(duplicateChild));
+    EXPECT_FALSE(document.insertNode("main", "content", "", duplicateNested));
+
+    EXPECT_EQ(document.revision(), 0u);
+    EXPECT_TRUE(document.pendingChangeSet().empty());
+}
+
+TEST(UIDocument, RemovingNodeRemovesItsEntireSubtreeAndRecordsOneRemoval) {
+    TemporaryProject project;
+    tuneui::UIDocument document;
+    ASSERT_TRUE(document.load(project.root / "project.json"));
+
+    tuneui::NodeData child;
+    child.id = "child-to-remove";
+    child.type = "Label";
+    tuneui::NodeData grandchild;
+    grandchild.id = "grandchild-to-remove";
+    grandchild.type = "Label";
+    child.children.push_back(std::move(grandchild));
+    ASSERT_TRUE(document.insertNode("main", "content", "heading", std::move(child)));
+    document.takeChangeSet();
+
+    ASSERT_TRUE(document.removeNode("child-to-remove"));
+    EXPECT_EQ(document.findNode("child-to-remove"), nullptr);
+    EXPECT_EQ(document.findNode("grandchild-to-remove"), nullptr);
+    ASSERT_EQ(document.pendingChangeSet().changes.size(), 1u);
+    EXPECT_EQ(document.pendingChangeSet().changes.front().kind, tuneui::ChangeSet::Kind::NodeRemoved);
+    EXPECT_EQ(document.pendingChangeSet().changes.front().nodeId, "child-to-remove");
+
+    const auto revision = document.revision();
+    EXPECT_FALSE(document.removeNode("does-not-exist"));
+    EXPECT_EQ(document.revision(), revision);
+    EXPECT_EQ(document.pendingChangeSet().changes.size(), 1u);
+}
+
+TEST(UIDocument, SaveAndReloadPreservesMutatedDocumentTree) {
+    TemporaryProject project;
+    tuneui::UIDocument document;
+    ASSERT_TRUE(document.load(project.root / "project.json"));
+
+    ASSERT_TRUE(document.setProperty("heading", "text", "Persisted"));
+    tuneui::NodeData added;
+    added.id = "saved-node";
+    added.type = "Button";
+    added.properties["text"] = "Save me";
+    ASSERT_TRUE(document.insertNode("main", "content", "", std::move(added)));
+    ASSERT_TRUE(document.save()) << (document.errors().empty() ? "" : document.errors().front().message);
+
+    tuneui::UIDocument reloaded;
+    ASSERT_TRUE(reloaded.load(project.root / "project.json"))
+        << (reloaded.errors().empty() ? "" : reloaded.errors().front().message);
+    ASSERT_NE(reloaded.findNode("heading"), nullptr);
+    EXPECT_EQ(reloaded.findNode("heading")->properties.at("text"), "Persisted");
+    ASSERT_NE(reloaded.findNode("saved-node"), nullptr);
+    EXPECT_EQ(reloaded.findNode("saved-node")->properties.at("text"), "Save me");
 }
